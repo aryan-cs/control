@@ -60,6 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// or a task ended.
     private var showsSetupHint = false
     private var lastHintRefresh: ContinuousClock.Instant?
+    /// True when dismissing the panel paused an active voice session, so re-showing resumes it.
+    private var resumeListeningOnShow = false
 
     // MARK: Launch
 
@@ -237,12 +239,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         agent.prewarm()
         session.warmUp()
         refreshSetupHintIfStale()
+        if (resumeListeningOnShow || settings.textless), !speech.isListening {
+            resumeListeningOnShow = false
+            startListeningIfPanelVisible()
+        }
     }
 
-    /// The global shortcut. Hides the panel only when it already has the keyboard; when it is on
-    /// screen but unfocused (the agent or the user clicked into another app), the user wants to type.
+    private func startListeningIfPanelVisible() {
+        speaker.stop()
+        Task { [weak self] in
+            guard let self, self.panel.isVisible, !self.speech.isListening else { return }
+            do {
+                try await self.speech.start()
+                guard self.panel.isVisible else {
+                    self.speech.stop()
+                    self.panel.setListening(false)
+                    return
+                }
+                self.panel.setListening(true)
+                self.agent.prewarm()
+            } catch {
+                self.panel.setListening(false)
+                self.panel.agentError(error.localizedDescription)
+            }
+        }
+    }
+
+    /// The global shortcut. Hides the panel when it already has the keyboard (or is in textless
+    /// orb mode, which has no text field); when it is on screen in bar mode but unfocused, the
+    /// user wants to type.
     private func togglePanel() {
-        if panel.isVisible && panelIsKey {
+        if panel.isVisible && (panelIsKey || settings.textless) {
             panel.hide()
         } else {
             showPanel()
@@ -444,7 +471,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func agentPhaseChanged(_ phase: AgentPhase) {
         activity.agentActive = phase.isBusy
-        overlay.setWorking(phase.isBusy && phase != .paused)
+        overlay.setWorking(panel.isVisible && phase.isBusy && phase != .paused)
         switch phase {
         case .idle:
             overlay.hideAgentCursor()
@@ -481,7 +508,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.panel.setLiveTranscript(text.isEmpty ? nil : text)
         }
         speech.onUtterance = { [weak self] text in
-            guard let self else { return }
+            guard let self, self.panel.isVisible else { return }
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return }
             self.panel.setLiveTranscript(nil)
@@ -498,6 +525,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func toggleVoice() {
         if speech.isListening {
             // Send what was heard but not yet committed (the user may click off right after speaking).
+            resumeListeningOnShow = false
             speech.stopAndCommit()
             panel.setListening(false)
             panel.setLiveTranscript(nil)
@@ -571,6 +599,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func toggleRecording() {
         if speech.isListening {
             log.info("toggleRecording: stopping")
+            resumeListeningOnShow = false
             speech.stopAndCommit()
             panel.setListening(false)
         } else {
@@ -803,6 +832,17 @@ extension AppDelegate: PanelDelegate {
     }
 
     func panelDidHide() {
+        if speech.isListening {
+            resumeListeningOnShow = true
+            speech.stop()
+            panel.setListening(false)
+            panel.setLiveTranscript(nil)
+        }
+        if agent.phase.isBusy {
+            agent.stop()
+        }
+        speaker.stop()
+        overlay.setWorking(false)
         overlay.clearAnnotations()
         overlay.hideAgentCursor()
     }
