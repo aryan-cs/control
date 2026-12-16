@@ -337,17 +337,22 @@ struct UIProviderSetup: View {
     }
 
     private var customModelField: some View {
-        LabeledContent("Custom model") {
-            HStack(spacing: 8) {
-                TextField("Custom model", text: $state.customModel, prompt: Text("Type any model name"))
-                    .labelsHidden()
-                    .multilineTextAlignment(.leading)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(useCustomModel)
-                Button("Use", action: useCustomModel)
-                    .disabled(state.customModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+        HStack(alignment: .center, spacing: 10) {
+            Text("Custom model")
+                .foregroundStyle(.primary)
+            TextField("Custom model", text: $state.customModel, prompt: Text("Type any model name"))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .textFieldStyle(.roundedBorder)
+                .frame(height: 24)
+                .onSubmit(useCustomModel)
+            Button("Use", action: useCustomModel)
+                .disabled(state.customModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .buttonStyle(.plain)
+                .controlSize(.small)
+            Spacer(minLength: 0)
         }
+        .font(.system(size: 11.5))
     }
 
     private var refreshModelsRow: some View {
