@@ -59,6 +59,9 @@ extension Glass {
     @_silgen_name("$s7SwiftUI6_GlassV10subvariantyACSSSgF")
     fileprivate func _subvariant(_ name: String?) -> Glass
 
+    @_silgen_name("$s7SwiftUI6_GlassV15excludingShadowyACSbF")
+    fileprivate func _excludingShadow(_ enabled: Bool) -> Glass
+
     static func appleSiri(
         anchor: UnitPoint = .center,
         opacity: Float = 1.0,
@@ -67,6 +70,7 @@ extension Glass {
     ) -> Glass {
         let base = _swiftui_glass_siri()
             ._forceActiveAppearance(true)
+            ._excludingShadow(true)
             ._subvariant(personality.subvariantName)
         var opts = SiriWaveOptionsRaw(
             anchorX: anchor.x,
@@ -112,20 +116,34 @@ struct NativeAppleSiriOrbView: View {
             }()
 
             // Pure Apple `SwiftUI._Glass.siri` + `.subvariant("listening")` + `SiriWaveOptions`
-            // Generous 80pt padding on all sides (262x262pt panel) so Liquid Glass's built-in
-            // downward drop shadow fades completely to 0 alpha without clipping at the panel edge.
-            Color.clear
-                .frame(width: diameter, height: diameter)
-                .glassEffect(
-                    Glass.appleSiri(
-                        anchor: .center,
-                        opacity: 1.0,
-                        personality: state.personality,
-                        audioPowerLevel: power
-                    ),
-                    in: Circle()
-                )
-                .frame(width: diameter + 160, height: diameter + 160)
+            // paired with an exterior-only drop shadow fitted to Apple's live Siri orb shadow
+            // (interior punched out with `.destinationOut` so live desktop refraction stays 100% clear).
+            ZStack {
+                ZStack {
+                    Circle()
+                        .fill(Color.black)
+                        .frame(width: diameter, height: diameter)
+                        .shadow(color: .black.opacity(0.78), radius: 22, x: 0, y: 17)
+                    Circle()
+                        .fill(Color.black)
+                        .frame(width: diameter, height: diameter)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+
+                Color.clear
+                    .frame(width: diameter, height: diameter)
+                    .glassEffect(
+                        Glass.appleSiri(
+                            anchor: .center,
+                            opacity: 1.0,
+                            personality: state.personality,
+                            audioPowerLevel: power
+                        ),
+                        in: Circle()
+                    )
+            }
+            .frame(width: diameter + 160, height: diameter + 160)
         }
         .preferredColorScheme(.dark)
     }
@@ -136,10 +154,10 @@ struct NativeAppleSiriOrbView: View {
 final class OrbPanelController {
     private var panel: NSPanel?
     let state = SiriOrbState()
-    /// Exact diameter measured from live macOS 27 Siri orb (`R = 103px` Retina -> `102pt`)
+    /// Exact diameter measured from live macOS 27 Siri orb (`R = 105px` Retina -> `104pt`)
     /// + 80pt padding on every side so Liquid Glass's native drop shadow never clips at the panel edge.
-    private let orbDiameter: CGFloat = 102
-    private let panelSize: CGFloat = 262
+    private let orbDiameter: CGFloat = 104
+    private let panelSize: CGFloat = 264
 
     init() {
         setupPanel()
