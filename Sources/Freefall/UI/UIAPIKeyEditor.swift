@@ -348,7 +348,7 @@ struct UIProviderSetup: View {
                 
                 .controlSize(.small)
         }
-        .font(.system(size: 11.5))
+        .font(.system(size: 13))
     }
 
     private var refreshModelsRow: some View {
@@ -363,7 +363,7 @@ struct UIProviderSetup: View {
                     .controlSize(.small)
                     .help(canList ? "Ask \(preset.title) which models it offers" : "Add the key or base URL first")
             }
-            .font(.system(size: 11.5))
+            .font(.system(size: 13))
 
             HStack(spacing: 8) {
                 if let error = state.listError {
@@ -456,7 +456,7 @@ struct UIProviderSetup: View {
                     
                     .controlSize(.small)
             }
-            .font(.system(size: 11.5))
+            .font(.system(size: 13))
 
             Group {
                 if state.testing {
