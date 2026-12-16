@@ -20,7 +20,6 @@ BUILD_NUMBER="1"
 BUILD_DIR="$ROOT/build"
 APP_DIR="$BUILD_DIR/$APP_NAME.app"
 ICON_CACHE="$BUILD_DIR/cache/AppIcon.icns"
-ICON_SOURCE_DIR="$ROOT/Sources/Freefall/Resources/AppIcon.appiconset"
 INSTALL_DIR="$HOME/Applications"
 
 usage() {
@@ -60,26 +59,12 @@ fi
 # --- Icon (cached; delete build/cache to regenerate) ------------------------------------
 
 if [[ ! -f "$ICON_CACHE" ]]; then
-    echo "==> Copying app icon"
+    echo "==> Drawing app icon"
     icon_tmp="$(mktemp -d "${TMPDIR:-/tmp}/freefall-icon.XXXXXX")"
     trap 'rm -rf "$icon_tmp"' EXIT
-    iconset_dir="$icon_tmp/AppIcon.iconset"
-    mkdir -p "$iconset_dir" "$(dirname "$ICON_CACHE")"
-    # iconutil expects a standard .iconset; copy light-appearance PNGs with
-    # conventional names. Dark variants are not expressible in a single .icns;
-    # macOS falls back to the light appearance.
-    cp "$ICON_SOURCE_DIR/Icon-16@1x-light.png" "$iconset_dir/icon_16x16.png"
-    cp "$ICON_SOURCE_DIR/Icon-16@2x-light.png" "$iconset_dir/icon_16x16@2x.png"
-    cp "$ICON_SOURCE_DIR/Icon-32@1x-light.png" "$iconset_dir/icon_32x32.png"
-    cp "$ICON_SOURCE_DIR/Icon-32@2x-light.png" "$iconset_dir/icon_32x32@2x.png"
-    cp "$ICON_SOURCE_DIR/Icon-128@1x-light.png" "$iconset_dir/icon_128x128.png"
-    cp "$ICON_SOURCE_DIR/Icon-128@2x-light.png" "$iconset_dir/icon_128x128@2x.png"
-    cp "$ICON_SOURCE_DIR/Icon-256@1x-light.png" "$iconset_dir/icon_256x256.png"
-    cp "$ICON_SOURCE_DIR/Icon-256@2x-light.png" "$iconset_dir/icon_256x256@2x.png"
-    cp "$ICON_SOURCE_DIR/Icon-512@1x-light.png" "$iconset_dir/icon_512x512.png"
-    cp "$ICON_SOURCE_DIR/Icon-512@2x-light.png" "$iconset_dir/icon_512x512@2x.png"
-    cp "$ICON_SOURCE_DIR/Icon-1024@1x-light.png" "$iconset_dir/icon_1024x1024.png"
-    iconutil -c icns "$iconset_dir" -o "$ICON_CACHE"
+    swift "$SCRIPT_DIR/make_icon.swift" "$icon_tmp/AppIcon.iconset"
+    mkdir -p "$(dirname "$ICON_CACHE")"
+    iconutil -c icns "$icon_tmp/AppIcon.iconset" -o "$ICON_CACHE"
 fi
 
 # --- Bundle ----------------------------------------------------------------------------

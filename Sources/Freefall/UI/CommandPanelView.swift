@@ -28,7 +28,7 @@ struct CommandPanelView: View {
         }
         .frame(width: Self.width)
         .background(background)
-        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .circular))
+        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
         .fixedSize(horizontal: false, vertical: true)
         // The window follows this height (a preference key never reached the window here).
         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
@@ -55,7 +55,7 @@ struct CommandPanelView: View {
                                startPoint: .top, endPoint: .bottom)
             }
             .overlay(
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .circular)
+                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
                     .strokeBorder(
                         LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.08)],
                                        startPoint: .top, endPoint: .bottom),
@@ -84,7 +84,7 @@ private struct CommandPanelInputRow: View {
             CommandPanelMicButton(isListening: model.isListening, meter: meter) { model.onToggleVoice() }
             CommandPanelMenu(model: model)
         }
-        .padding(.leading, 28)
+        .padding(.leading, 14)
         .padding(.trailing, 12)
         .background(CommandPanelDragArea())
     }
@@ -101,11 +101,11 @@ private struct CommandPanelMicButton: View {
         Button(action: action) {
             ZStack {
                 if isListening {
-                    Circle().fill(Color.red.opacity(0.16))
+                    Circle().fill(Color.uiAccent.opacity(0.16))
                     HStack(spacing: 2) {
                         ForEach(Self.barWeights.indices, id: \.self) { index in
                             Capsule()
-                                .fill(Color.red)
+                                .fill(Color.uiAccent)
                                 .frame(width: 2.5, height: 3 + 11 * meter.level * Self.barWeights[index])
                         }
                     }
@@ -131,36 +131,31 @@ private struct CommandPanelMenu: View {
 
     var body: some View {
         Menu {
+            let selection = Binding(get: { model.modelID }, set: { model.onSelectModel($0) })
             ForEach(model.modelSections) { section in
                 Section(section.title) {
-                    ForEach(section.choices) { choice in
-                        Button {
-                            model.onSelectModel(choice.id)
-                        } label: {
-                            HStack {
-                                Text(choice.menuTitle)
-                                if choice.id == model.modelID {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(Color.uiAccent)
-                                }
-                            }
+                    Picker(section.title, selection: selection) {
+                        ForEach(section.choices) { choice in
+                            Text(choice.menuTitle).tag(choice.id)
                         }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
             }
             Divider()
             Button("New Conversation") { model.onNewConversation() }
             Button("Settings…") { model.onSettings() }
         } label: {
-            Image(systemName: "sparkle")
-                .font(.system(size: 13, weight: .medium))
+            Image(systemName: "chevron.down")
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Color.white.opacity(0.8))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .frame(width: 30, height: 30)
         .background(Circle().fill(Color.white.opacity(0.08)))
+        .overlay(Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
         .help(ModelChoice.named(model.modelID).detail)
     }
 }
@@ -183,7 +178,7 @@ private struct CommandPanelDetails: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 8, style: .circular).fill(Color.white.opacity(0.06)))
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.06)))
             }
             if let transcript = model.liveTranscript, !transcript.isEmpty {
                 Text(transcript)
@@ -203,7 +198,6 @@ private struct CommandPanelDetails: View {
             if let question = model.confirmation {
                 CommandPanelConfirmCard(question: question, showsKeys: model.panelIsKey, onAnswer: { model.onConfirm($0) })
             }
-            let secondsOnly = CommandPanelDetails.secondsOnly(from: model.latencyText)
             if !(model.activity ?? "").isEmpty || model.latencyText != nil {
                 HStack(spacing: 8) {
                     Text(model.activity ?? "")
@@ -212,10 +206,13 @@ private struct CommandPanelDetails: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 8)
-                    if !secondsOnly.isEmpty {
-                        Text(secondsOnly)
+                    if let latency = model.latencyText {
+                        Text(latency)
                             .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                             .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.06)))
                             .help("Latency of the last model turn")
                     }
                 }
@@ -224,15 +221,9 @@ private struct CommandPanelDetails: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 14)
-    }
-
-    /// Extracts just the numeric seconds from a latency string like "turn 3.0 s" -> "3.0s".
-    private static func secondsOnly(from latency: String?) -> String {
-        guard let latency else { return "" }
-        guard let match = latency.range(of: #"([\d.]+)\s*s"#, options: .regularExpression) else {
-            return latency
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5).padding(.horizontal, 14)
         }
-        return String(latency[match]).replacingOccurrences(of: " ", with: "")
     }
 }
 
@@ -327,7 +318,7 @@ private struct CommandPanelMessageView: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 7, style: .circular).fill(Color.red.opacity(0.12)))
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.red.opacity(0.12)))
         }
     }
 }
@@ -360,9 +351,9 @@ private struct CommandPanelConfirmCard: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 10, style: .circular).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .circular)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.uiAccent.opacity(0.45), lineWidth: 1)
         )
     }
@@ -401,7 +392,7 @@ private struct CommandPanelCardButtonStyle: ButtonStyle {
             .padding(.vertical, 5)
             .foregroundStyle(prominent ? Color.white : Color.primary)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .circular)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(prominent ? Color.uiAccent : Color.white.opacity(0.1))
             )
             .opacity(configuration.isPressed ? 0.75 : 1)
