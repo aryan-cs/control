@@ -184,9 +184,10 @@ struct UIProviderSetup: View {
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .frame(height: 24)
-                            .frame(maxWidth: 200, alignment: .leading)
+                            .frame(maxWidth: 150, alignment: .leading)
                             .background(Color.white.opacity(0.08))
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .help("Saved in your Keychain")
                     } else {
                         SecureField("API key", text: $state.keyDraft, prompt: Text(keyPlaceholder))
                             .labelsHidden()
@@ -197,19 +198,13 @@ struct UIProviderSetup: View {
                     }
                     if hasKey {
                         Button(action: removeKey) {
-                            Image(systemName: "trash")
+                            Image(systemName: "trash.fill")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Color(nsColor: Brand.recording))
                         }
+                        .buttonStyle(.plain)
                         
                         .help("Remove saved key")
-                        Button(action: {}) {
-                            Image(systemName: "info.circle")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                        }
-                        
-                        .help("Saved in your Keychain")
                     } else {
                         Button("Save", action: saveKey)
                             
