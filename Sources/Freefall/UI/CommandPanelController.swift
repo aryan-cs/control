@@ -40,6 +40,7 @@ final class CommandPanelController: PanelPresenting {
     /// A fading panel is already hidden for shortcut-toggle purposes.
     private var hideInProgress = false
     private var hideGeneration: UInt64 = 0
+    private var textlessTransitionGeneration: UInt64 = 0
     private var idleHideTask: Task<Void, Never>?
     /// The programmatic resign in `resignKeyFocus` must not read as "user switched away".
     private var suppressResignHideUntil: TimeInterval = 0
@@ -233,18 +234,63 @@ final class CommandPanelController: PanelPresenting {
 
     private func textlessModeChanged(_ isTextless: Bool) {
         guard model.isTextless != isTextless else { return }
-        model.isTextless = isTextless
-        contentHeight = isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
-        draggedTopLeft = nil
-        configurePanelContent()
-        if panel.isVisible {
-            if isTextless {
-                orbState.orbScale = 1.0
-                orbState.orbOpacity = 1.0
+        textlessTransitionGeneration &+= 1
+        let transitionGen = textlessTransitionGeneration
+        let wasVisible = panel.isVisible && !hideInProgress
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
+        if !wasVisible || reduceMotion {
+            model.isTextless = isTextless
+            contentHeight = isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
+            draggedTopLeft = nil
+            configurePanelContent()
+            if wasVisible {
+                if isTextless {
+                    orbState.orbScale = 1.0
+                    orbState.orbOpacity = 1.0
+                }
+                applyFrame(initialFrame())
             }
-            applyFrame(initialFrame())
+            updateOrbState()
+            return
         }
-        updateOrbState()
+
+        let wasTextless = model.isTextless
+        let wasKey = panel.isKeyWindow
+        cancelIdleTimer()
+
+        let completeSwap: @MainActor () -> Void = { [weak self] in
+            guard let self, self.textlessTransitionGeneration == transitionGen else { return }
+            self.panel.orderOut(nil)
+            self.panel.alphaValue = 1
+            self.model.isTextless = isTextless
+            self.contentHeight = isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
+            self.draggedTopLeft = nil
+            self.configurePanelContent()
+            self.show()
+            if !isTextless && wasKey {
+                self.focusInput()
+            }
+        }
+
+        if wasTextless {
+            orbState.isVisible = false
+            withAnimation(.easeIn(duration: 0.065)) {
+                orbState.orbOpacity = 0.0
+                orbState.orbScale = 0.86
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                Task { @MainActor in completeSwap() }
+            }
+        } else {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Self.hideFadeDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().alphaValue = 0
+            } completionHandler: {
+                Task { @MainActor in completeSwap() }
+            }
+        }
     }
 
     private func observeGlassLevel() {
@@ -301,14 +347,22 @@ final class CommandPanelController: PanelPresenting {
             orbState.orbScale = animate ? 0.92 : 1.0
             orbState.orbOpacity = animate ? 0.0 : 1.0
             panel.orderFrontRegardless()
+            panel.contentView?.layoutSubtreeIfNeeded()
             updateOrbState()
             if animate {
-                // Matches Apple's 60 FPS Siri animate-in: 60ms pop-in + 280ms 0.92 -> 1.00 bloom.
-                withAnimation(.easeOut(duration: 0.06)) {
-                    orbState.orbOpacity = 1.0
-                }
-                withAnimation(.easeOut(duration: 0.28)) {
-                    orbState.orbScale = 1.0
+                // Run on the next tick so SwiftUI commits the initial (0.92, 0.0) state first,
+                // even right after replacing the hosting view during a textless toggle.
+                DispatchQueue.main.async { [weak self] in
+                    MainActor.assumeIsolated {
+                        guard let self, self.model.isTextless, self.panel.isVisible, !self.hideInProgress else { return }
+                        // Matches Apple's 60 FPS Siri animate-in: 60ms pop-in + 280ms 0.92 -> 1.00 bloom.
+                        withAnimation(.easeOut(duration: 0.06)) {
+                            self.orbState.orbOpacity = 1.0
+                        }
+                        withAnimation(.easeOut(duration: 0.28)) {
+                            self.orbState.orbScale = 1.0
+                        }
+                    }
                 }
             }
         } else {
@@ -351,6 +405,7 @@ final class CommandPanelController: PanelPresenting {
     /// Fades the panel out, then orders it out unless a later show superseded this hide.
     private func hideAnimated() {
         cancelIdleTimer()
+        textlessTransitionGeneration &+= 1
         guard panel.isVisible, !hideInProgress else { return }
         hideInProgress = true
         hideGeneration &+= 1
