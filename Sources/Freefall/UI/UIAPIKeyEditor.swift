@@ -184,9 +184,12 @@ struct UIProviderSetup: View {
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .frame(height: 24)
-                            .frame(maxWidth: 150, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                             .background(Color.white.opacity(0.08))
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                             .help("Saved in your Keychain")
                     } else {
                         SecureField("API key", text: $state.keyDraft, prompt: Text(keyPlaceholder))
