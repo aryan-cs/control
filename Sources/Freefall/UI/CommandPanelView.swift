@@ -110,23 +110,25 @@ private struct CommandPanelMicButton: View {
         Button(action: action) {
             ZStack {
                 if isListening {
-                    Circle().fill(Color(nsColor: Brand.recording))
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color.white)
-                } else {
+                    // Default state: recording. Gray circle, white mic.
                     Circle().fill(Color.white.opacity(0.08))
                     Image(systemName: "mic.fill")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.75))
+                } else {
+                    // Mute state: white circle with a red mic slash.
+                    Circle().fill(Color.white)
+                    Image(systemName: "mic.slash")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color(nsColor: Brand.recording))
                 }
             }
             .frame(width: 30, height: 30)
             .contentShape(Circle())
         }
         .buttonStyle(CommandPanelPressStyle())
-        .help(isListening ? "Stop listening" : "Speak an instruction")
-        .accessibilityLabel(isListening ? "Stop listening" : "Start voice input")
+        .help(isListening ? "Mute mic" : "Unmute mic")
+        .accessibilityLabel(isListening ? "Mute mic" : "Unmute mic")
     }
 }
 
