@@ -88,7 +88,7 @@ final class CommandPanelModel: ObservableObject {
     }
 
     var hasDetails: Bool {
-        setupHint != nil || !(liveTranscript ?? "").isEmpty || !messages.isEmpty
+        setupHint != nil || !messages.isEmpty
             || !(activity ?? "").isEmpty || confirmation != nil || latencyText != nil
     }
 }

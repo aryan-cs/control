@@ -73,13 +73,23 @@ private struct CommandPanelInputRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            CommandPanelTextField(
-                text: $model.input,
-                placeholder: "Tell Freefall what to do…",
-                onReturn: { model.onReturn() },
-                onEscape: { model.onEscape() },
-                onCreate: { model.textField = $0 }
-            )
+            ZStack(alignment: .leading) {
+                CommandPanelTextField(
+                    text: $model.input,
+                    showsTranscript: model.input.isEmpty && model.liveTranscript?.isEmpty == false,
+                    onReturn: { model.onReturn() },
+                    onEscape: { model.onEscape() },
+                    onCreate: { model.textField = $0 }
+                )
+                if model.input.isEmpty {
+                    Text(model.liveTranscript.flatMap { $0.isEmpty ? nil : $0 } ?? "Tell Freefall what to do…")
+                        .font(.system(size: 17))
+                        .foregroundStyle(Color.white.opacity(model.liveTranscript?.isEmpty == false ? 0.78 : 0.42))
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                        .allowsHitTesting(false)
+                }
+            }
             .frame(maxWidth: .infinity)
             CommandPanelMicButton(isListening: model.isListening, meter: meter) { model.onToggleVoice() }
             CommandPanelMenu(model: model)
@@ -174,13 +184,6 @@ private struct CommandPanelDetails: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.06)))
-            }
-            if let transcript = model.liveTranscript, !transcript.isEmpty {
-                Text(transcript)
-                    .font(.system(size: 13).italic())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !model.messages.isEmpty {
                 CommandPanelConversation(
@@ -441,7 +444,7 @@ private final class CommandPanelDragView: NSView {
 /// command handling, so input-method composition keeps working.
 private struct CommandPanelTextField: NSViewRepresentable {
     @Binding var text: String
-    let placeholder: String
+    let showsTranscript: Bool
     let onReturn: () -> Void
     let onEscape: () -> Void
     let onCreate: (NSTextField) -> Void
@@ -460,10 +463,6 @@ private struct CommandPanelTextField: NSViewRepresentable {
         field.cell?.wraps = false
         field.cell?.isScrollable = true
         field.lineBreakMode = .byClipping
-        field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
-            .font: NSFont.systemFont(ofSize: 17, weight: .regular),
-            .foregroundColor: NSColor.white.withAlphaComponent(0.42),
-        ])
         field.setAccessibilityLabel("Instruction")
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -474,7 +473,16 @@ private struct CommandPanelTextField: NSViewRepresentable {
 
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
-        if field.stringValue != text { field.stringValue = text }
+        if field.stringValue != text {
+            field.stringValue = text
+            // AppKit selects the whole editor when its string is replaced. Place the caret
+            // at the end only for a programmatic replacement; leave user selections alone.
+            if let editor = field.currentEditor() {
+                editor.selectedRange = NSRange(location: (text as NSString).length, length: 0)
+            }
+        }
+        // Keep the field focused during dictation while drawing partial speech over it.
+        (field.currentEditor() as? NSTextView)?.insertionPointColor = showsTranscript ? .clear : .white
     }
 
     @MainActor
