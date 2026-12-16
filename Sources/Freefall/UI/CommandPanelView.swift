@@ -11,6 +11,7 @@ struct CommandPanelView: View {
 
     @ObservedObject var model: CommandPanelModel
     let meter: CommandPanelVoiceMeter
+    let orbState: OrbState
     /// True when the panel's window supplies the Liquid Glass background (macOS 26+,
     /// `UIGlassHostView`), so this view draws none of its own. False keeps the older
     /// hand-drawn HUD material and gradient.
@@ -19,8 +20,8 @@ struct CommandPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            CommandPanelInputRow(model: model, meter: meter)
-                .frame(height: Self.rowHeight)
+            CommandPanelInputRow(model: model, meter: meter, orbState: orbState)
+                .frame(height: model.isTextless ? nil : Self.rowHeight)
             if model.hasDetails {
                 CommandPanelDetails(model: model)
                     .transition(.opacity)
@@ -70,10 +71,19 @@ struct CommandPanelView: View {
 private struct CommandPanelInputRow: View {
     @ObservedObject var model: CommandPanelModel
     let meter: CommandPanelVoiceMeter
+    let orbState: OrbState
 
     var body: some View {
-        HStack(spacing: 10) {
-            if !model.isTextless {
+        if model.isTextless {
+            // Textless mode: show only the orb, centered, nothing else behind it.
+            OrbView(state: orbState)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.leading, 20)
+                .padding(.trailing, 12)
+                .background(CommandPanelDragArea())
+        } else {
+            // Normal mode: text input row with mic and menu buttons.
+            HStack(spacing: 10) {
                 ZStack(alignment: .leading) {
                     CommandPanelTextField(
                         text: $model.input,
@@ -106,13 +116,15 @@ private struct CommandPanelInputRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
+                CommandPanelMicButton(isListening: model.isListening, meter: meter) {
+                    model.onToggleVoice()
+                }
+                CommandPanelMenu(model: model)
             }
-            CommandPanelMicButton(isListening: model.isListening, meter: meter) { model.onToggleVoice() }
-            CommandPanelMenu(model: model)
+            .padding(.leading, 20)
+            .padding(.trailing, 12)
+            .background(CommandPanelDragArea())
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
-        .background(CommandPanelDragArea())
     }
 }
 

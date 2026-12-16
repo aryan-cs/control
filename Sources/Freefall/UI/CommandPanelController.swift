@@ -12,6 +12,7 @@ final class CommandPanelController: PanelPresenting {
 
     private let model: CommandPanelModel
     private let meter = CommandPanelVoiceMeter()
+    private let orbState = OrbState()
     private let panel: CommandPanelWindow
     private let settings: AppSettings
     private var subscriptions: Set<AnyCancellable> = []
@@ -184,7 +185,7 @@ final class CommandPanelController: PanelPresenting {
 
         let usesExternalGlass = UIGlass.isAvailable
         let host = CommandPanelHostingView(rootView: CommandPanelView(
-            model: model, meter: meter, usesExternalGlass: usesExternalGlass))
+            model: model, meter: meter, orbState: orbState, usesExternalGlass: usesExternalGlass))
         host.sizingOptions = []
         if usesExternalGlass {
             // Liquid Glass backing (macOS 26+), as Speak's recorder pill: the glass host
@@ -430,12 +431,39 @@ final class CommandPanelController: PanelPresenting {
     func setListening(_ listening: Bool) {
         if model.isListening != listening { model.isListening = listening }
         if !listening { meter.reset() }
+        updateOrbState()
         refreshIdleTimer()
     }
 
     func setVoiceLevel(_ level: Float) {
         guard model.isListening else { return }
         meter.update(level)
+        // Convert 0…1 level to dB for the orb: normalizedLevel maps -50..0 dBFS to 0..1,
+        // so dB = level * 50 - 50. Clamp to the orb's valid range.
+        let db = min(max(level * 50.0 - 50.0, -65.0), -8.0)
+        orbState.audioPowerLevel = db
+        updateOrbState()
+        refreshIdleTimer()
+    }
+
+    /// Recomputes the orb personality from the current listening state and agent phase.
+    /// Only visible (animating) when Textless mode is on.
+    private func updateOrbState() {
+        let listening = model.isListening
+        let phase = model.phase
+        let personality: Int
+        if !listening {
+            personality = 3 // unresolved (muted)
+        } else {
+            switch phase {
+            case .thinking: personality = 1
+            case .acting, .confirming: personality = 2
+            case .idle, .starting, .paused: personality = 0
+            case .error: personality = 3
+            }
+        }
+        if orbState.personality != personality { orbState.personality = personality }
+        orbState.isVisible = model.isTextless
     }
 
     func setLiveTranscript(_ text: String?) {
@@ -461,6 +489,7 @@ final class CommandPanelController: PanelPresenting {
         }
         if model.phase != phase { model.phase = phase }
         if !phase.isBusy && model.activity != nil { model.activity = nil }
+        updateOrbState()
         refreshIdleTimer()
     }
 
