@@ -439,19 +439,17 @@ struct UIProviderSetup: View {
     // MARK: Test
 
     private var testRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Button(state.testing ? "Testing…" : "Test connection", action: runTest)
-                    .disabled(state.testing || testBlocker != nil)
-                if state.testing {
-                    ProgressView().controlSize(.small)
-                }
-                if let blocker = testBlocker, !state.testing {
-                    Text(blocker).font(.system(size: 11)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
+        HStack(spacing: 10) {
+            Button(state.testing ? "Testing…" : "Test connection", action: runTest)
+                .disabled(state.testing || testBlocker != nil)
+            if state.testing {
+                ProgressView().controlSize(.small)
             }
+            if let blocker = testBlocker, !state.testing {
+                Text(blocker).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
             if let result = state.testResult {
                 Label(result.message, systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .font(.system(size: 11.5))
