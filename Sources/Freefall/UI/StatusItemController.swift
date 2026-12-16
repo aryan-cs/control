@@ -39,23 +39,76 @@ final class StatusItemController {
 
     /// Shows the current global shortcut next to "Open Freefall".
     func updateHotKeyName(_ name: String) {
-        let title = "Open Freefall"
-        guard !name.isEmpty else {
-            openItem.attributedTitle = nil
-            openItem.title = title
-            return
+        openItem.title = "Open Freefall"
+        openItem.attributedTitle = nil
+        if name.isEmpty {
+            openItem.view = nil
+        } else if let view = openItem.view as? HotKeyMenuItemView {
+            view.shortcutName = name
+        } else {
+            openItem.view = HotKeyMenuItemView(item: openItem, shortcutName: name)
+        }
+    }
+}
+
+/// Draws the modifier-only shortcut in the same right column and color as native menu shortcuts.
+/// AppKit cannot represent a lone Right Option key as an NSMenuItem key equivalent.
+@MainActor
+private final class HotKeyMenuItemView: NSView {
+    private weak var item: NSMenuItem?
+    var shortcutName: String { didSet { needsDisplay = true } }
+    private var hovered = false { didSet { needsDisplay = true } }
+
+    init(item: NSMenuItem, shortcutName: String) {
+        self.item = item
+        self.shortcutName = shortcutName
+        super.init(frame: NSRect(x: 0, y: 0, width: 250, height: 24))
+        autoresizingMask = [.width]
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override var isFlipped: Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovered = true }
+    override func mouseExited(with event: NSEvent) { hovered = false }
+    override func mouseDown(with event: NSEvent) { hovered = true }
+
+    override func mouseUp(with event: NSEvent) {
+        guard bounds.contains(convert(event.locationInWindow, from: nil)),
+              let item, let menu = item.menu else { return }
+        menu.cancelTracking()
+        menu.performActionForItem(at: menu.index(of: item))
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if hovered || item?.isHighlighted == true {
+            NSColor.selectedContentBackgroundColor.setFill()
+            bounds.fill()
         }
         let font = NSFont.menuFont(ofSize: 0)
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.tabStops = [NSTextTab(textAlignment: .right, location: 200)]
-        let attributed = NSMutableAttributedString(string: title, attributes: [.font: font, .paragraphStyle: paragraph])
-        attributed.append(NSAttributedString(string: "\t\(name)", attributes: [
+        let titleAttributes: [NSAttributedString.Key: Any] = [
             .font: font,
-            .foregroundColor: NSColor.secondaryLabelColor,
-            .paragraphStyle: paragraph,
-        ]))
-        openItem.title = title
-        openItem.attributedTitle = attributed
+            .foregroundColor: hovered ? NSColor.selectedMenuItemTextColor : NSColor.labelColor,
+        ]
+        let shortcutAttributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: hovered ? NSColor.selectedMenuItemTextColor : NSColor.tertiaryLabelColor,
+        ]
+        let title = "Open Freefall" as NSString
+        let shortcut = shortcutName as NSString
+        let titleSize = title.size(withAttributes: titleAttributes)
+        let shortcutSize = shortcut.size(withAttributes: shortcutAttributes)
+        title.draw(at: NSPoint(x: 16, y: (bounds.height - titleSize.height) / 2), withAttributes: titleAttributes)
+        shortcut.draw(at: NSPoint(x: bounds.maxX - shortcutSize.width - 18, y: (bounds.height - shortcutSize.height) / 2),
+                      withAttributes: shortcutAttributes)
     }
 }
 
