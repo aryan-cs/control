@@ -83,14 +83,15 @@ private struct CommandPanelInputRow: View {
                 )
                 if model.input.isEmpty {
                     if let transcript = model.liveTranscript, !transcript.isEmpty {
-                        // Live speech: right-aligned so it reads like dictated input.
+                        // Live speech: left-aligned in the input row, matching typed text.
+                        // User speech is right-aligned only when shown below in the conversation.
                         Text(transcript)
                             .font(.system(size: 17))
                             .foregroundStyle(Color.white.opacity(0.78))
                             .lineLimit(1)
                             .truncationMode(.head)
                             .allowsHitTesting(false)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
                         // Placeholder hint: always left-aligned.
                         Text("Tell Freefall what to do…")
