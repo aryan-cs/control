@@ -295,27 +295,23 @@ struct UIProviderSetup: View {
                             .contentShape(Rectangle())
                     }
                     ForEach(filtered, id: \.self) { name in
-                        Button {
-                            selectModel(name)
-                        } label: {
-                            HStack {
-                                Text(name)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                if currentModel == name {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(Color.uiAccent)
-                                }
+                        HStack {
+                            Text(name)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if currentModel == name {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Color.uiAccent)
                             }
-                            .padding(.vertical, 5)
-                            .padding(.horizontal, 10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(currentModel == name ? Color.uiAccent.opacity(0.15) : Color.clear)
                         }
-                        
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(currentModel == name ? Color.uiAccent.opacity(0.10) : Color.clear)
                         .contentShape(Rectangle())
+                        .onTapGesture { selectModel(name) }
                     }
                     if filtered.isEmpty {
                         Text("No matching models")
