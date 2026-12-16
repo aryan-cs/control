@@ -26,10 +26,13 @@ final class StatusItemController {
         }
 
         openItem = StatusMenuItem(title: "Open Freefall", handler: onShowPanel)
-        textlessItem = StatusMenuItem(title: "Textless Mode", handler: onToggleTextless)
-        textlessItem.state = isTextless ? .on : .off
+        textlessItem = StatusMenuItem(
+            title: isTextless ? "Switch to Normal Mode" : "Switch to Textless Mode",
+            handler: onToggleTextless
+        )
         let menu = NSMenu()
         menu.autoenablesItems = false
+        menu.showsStateColumn = false
         menu.addItem(openItem)
         menu.addItem(textlessItem)
         menu.addItem(StatusMenuItem(title: "New Conversation", handler: onNewConversation))
@@ -44,7 +47,7 @@ final class StatusItemController {
     }
 
     func updateTextless(_ isTextless: Bool) {
-        textlessItem.state = isTextless ? .on : .off
+        textlessItem.title = isTextless ? "Switch to Normal Mode" : "Switch to Textless Mode"
     }
 
     /// Shows the current global shortcut next to "Open Freefall".

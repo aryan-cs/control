@@ -910,23 +910,23 @@ final class CommandPanelController: PanelPresenting {
 
         let menu = NSMenu()
         menu.autoenablesItems = false
+        menu.showsStateColumn = false
         for (index, section) in model.modelSections.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
             menu.addItem(.sectionHeader(title: section.title))
             for choice in section.choices {
-                let item = PanelContextMenuItem(title: choice.menuTitle) { [weak self] in
+                let title = choice.id == model.modelID ? choice.menuTitle + " \u{2713}" : choice.menuTitle
+                let item = PanelContextMenuItem(title: title) { [weak self] in
                     self?.model.onSelectModel(choice.id)
                 }
-                item.state = choice.id == model.modelID ? .on : .off
                 menu.addItem(item)
             }
         }
         menu.addItem(.separator())
-        let textlessItem = PanelContextMenuItem(title: "Textless") { [weak self] in
+        let textlessTitle = model.isTextless ? "Switch to Normal Mode" : "Switch to Textless Mode"
+        menu.addItem(PanelContextMenuItem(title: textlessTitle) { [weak self] in
             self?.model.onToggleTextless()
-        }
-        textlessItem.state = model.isTextless ? .on : .off
-        menu.addItem(textlessItem)
+        })
         menu.addItem(PanelContextMenuItem(title: "New Conversation") { [weak self] in
             self?.model.onNewConversation()
         })

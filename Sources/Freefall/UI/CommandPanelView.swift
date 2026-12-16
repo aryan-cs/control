@@ -171,15 +171,8 @@ private struct CommandPanelMenu: View {
                 }
             }
             Divider()
-            Button {
+            Button(model.isTextless ? "Switch to Normal Mode" : "Switch to Textless Mode") {
                 model.onToggleTextless()
-            } label: {
-                HStack {
-                    Text("Textless")
-                    if model.isTextless {
-                        Image(systemName: "checkmark")
-                    }
-                }
             }
             Button("New Conversation") { model.onNewConversation() }
             Button("Settings…") { model.onSettings() }
