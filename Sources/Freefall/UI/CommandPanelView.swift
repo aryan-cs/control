@@ -187,7 +187,7 @@ private struct CommandPanelDetails: View {
     @ObservedObject var model: CommandPanelModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if let hint = model.setupHint {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "info.circle.fill").foregroundStyle(Color.uiAccent)
@@ -229,7 +229,7 @@ private struct CommandPanelDetails: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .padding(.top, 8)
         .padding(.bottom, 8)
     }
 }
