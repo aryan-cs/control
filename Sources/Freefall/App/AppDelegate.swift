@@ -606,18 +606,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.info("toggleRecording: starting")
             showPanel()
             speaker.stop()
-            Task { [weak self] in
-                guard let self else { return }
-                do {
-                    try await speech.start()
-                    self.panel.setListening(true)
-                    self.agent.prewarm()
-                } catch {
-                    log.error("speech start failed: \(error.localizedDescription, privacy: .public)")
-                    self.panel.setListening(false)
-                    self.panel.agentError(error.localizedDescription)
-                }
-            }
+            // Always start listening once the panel is on screen, in any mode (bar or textless).
+            // `showPanel` only auto-starts for textless/resume; this guarantees recording turns on
+            // for a double-tap regardless of mode.
+            startListeningIfPanelVisible()
         }
     }
 

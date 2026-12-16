@@ -26,7 +26,7 @@ final class CommandPanelController: PanelPresenting {
     private var contentHeight: CGFloat = CommandPanelView.rowHeight
     /// The width the panel should have: full width in normal mode, 264pt canvas in textless mode.
     private var panelWidth: CGFloat {
-        model.isTextless ? Self.textlessPanelSize : CommandPanelView.width
+        model.isTextless ? self.textlessPanelSize : CommandPanelView.width
     }
     private var resizeScheduled = false
     /// Top-left (Cocoa) of the panel after the user dragged it; reused for this session.
@@ -53,8 +53,8 @@ final class CommandPanelController: PanelPresenting {
 
     private static let topInset: CGFloat = 10
     private static let doubleEscapeInterval: TimeInterval = 1
-    /// Panel size in textless mode: 104pt Siri orb + 80pt transparent shadow margin on each side (264x264pt).
-    private static let textlessPanelSize: CGFloat = OrbView.canvasSize
+    /// Panel size in textless mode: the orb canvas scaled by the user's orb scale slider.
+    private var textlessPanelSize: CGFloat { OrbView.baseCanvasSize * settings.textlessOrbScale }
     /// A Return this soon after the confirm card appears was already on its way: it doesn't approve.
     private static let confirmReturnDelay: TimeInterval = 0.4
     /// How long the panel stays click-through after the agent's pointer arrives under it.
@@ -69,7 +69,7 @@ final class CommandPanelController: PanelPresenting {
         self.settings = settings
         model = CommandPanelModel(modelID: settings.model)
         model.isTextless = settings.textless
-        contentHeight = model.isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
+        contentHeight = model.isTextless ? OrbView.baseCanvasSize * settings.textlessOrbScale : CommandPanelView.rowHeight
         panel = CommandPanelWindow(
             contentRect: NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
@@ -97,7 +97,9 @@ final class CommandPanelController: PanelPresenting {
             .removeDuplicates()
             .sink { [weak self] _ in
                 guard let self, self.model.isTextless else { return }
+                self.contentHeight = self.textlessPanelSize
                 self.configurePanelContent()
+                self.applyFrame(self.initialFrame())
             }
             .store(in: &subscriptions)
 
@@ -262,7 +264,7 @@ final class CommandPanelController: PanelPresenting {
 
         if !wasVisible || reduceMotion {
             model.isTextless = isTextless
-            contentHeight = isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
+            contentHeight = isTextless ? self.textlessPanelSize : CommandPanelView.rowHeight
             draggedTopLeft = nil
             configurePanelContent()
             if wasVisible {
@@ -285,7 +287,7 @@ final class CommandPanelController: PanelPresenting {
             self.panel.orderOut(nil)
             self.panel.alphaValue = 1
             self.model.isTextless = isTextless
-            self.contentHeight = isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
+            self.contentHeight = isTextless ? self.textlessPanelSize : CommandPanelView.rowHeight
             self.draggedTopLeft = nil
             self.configurePanelContent()
             self.show()
@@ -853,7 +855,7 @@ final class CommandPanelController: PanelPresenting {
     private func isPointInsideOrb(_ pointInWindow: NSPoint) -> Bool {
         let dx = pointInWindow.x - panel.frame.width / 2
         let dy = pointInWindow.y - panel.frame.height / 2
-        return hypot(dx, dy) <= (OrbView.diameter / 2 + 8)
+        return hypot(dx, dy) <= (OrbView.baseDiameter * settings.textlessOrbScale / 2 + 8)
     }
 
     private func handleOrbDragEvent(_ event: NSEvent) -> Bool {
@@ -902,7 +904,7 @@ final class CommandPanelController: PanelPresenting {
         if shiftHeld, let screen {
             let snap = OrbSnapCalculator.snap(
                 center: rawCenter,
-                orbRadius: OrbView.diameter / 2,
+                orbRadius: OrbView.baseDiameter * settings.textlessOrbScale / 2,
                 in: screen.visibleFrame
             )
             let snappedOrigin = NSPoint(

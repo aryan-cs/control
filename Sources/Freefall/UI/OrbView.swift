@@ -99,7 +99,6 @@ private struct NativeAppleSiriOrbView: View {
     @ObservedObject var state: OrbState
     let diameter: CGFloat
     let canvasSize: CGFloat
-    let scale: CGFloat
 
     /// Staggered X/Y spring scale matching CampoUIInternal's `thinkingScaleX`, `thinkingScaleY`,
     /// `thinkingScaleSpring` (0.35s), and `thinkingScaleYDelay` (0.06s) on listening <-> thinking transitions.
@@ -169,7 +168,7 @@ private struct NativeAppleSiriOrbView: View {
                         in: Circle()
                     )
             }
-            .scaleEffect(x: totalScaleX * scale, y: totalScaleY * scale)
+            .scaleEffect(x: totalScaleX, y: totalScaleY)
             .opacity(state.orbOpacity)
             .frame(width: canvasSize, height: canvasSize)
         }
@@ -240,21 +239,27 @@ private struct NativeAppleSiriOrbView: View {
 /// Falls back to a simple mic indicator on macOS < 26.
 struct OrbView: View {
     /// Exact diameter measured from live macOS 27 Siri orb (`R = 105px` Retina -> `104pt`).
-    static let diameter: CGFloat = 104
+    static let baseDiameter: CGFloat = 104
     /// 80pt transparent margin on every side so the exterior drop shadow (`radius: 22, y: 17`)
     /// never clips at the panel edge.
     static let shadowPadding: CGFloat = 80
-    /// Total transparent canvas/panel size for the textless orb (`264x264pt`).
-    static let canvasSize: CGFloat = diameter + shadowPadding * 2
+    /// Total transparent canvas/panel size for the textless orb at 1x scale (`264x264pt`).
+    static let baseCanvasSize: CGFloat = 264
 
     @ObservedObject var state: OrbState
     /// User-chosen scale multiplier for the textless orb (default 1.0).
     let scale: CGFloat
 
     var body: some View {
+        // Bake the user's scale into the orb's dimensions (not just a .scaleEffect on a fixed
+        // canvas) so the slider actually resizes the orb. The shadow padding scales too so the
+        // canvas always fits the orb plus its exterior drop shadow.
+        let diameter = Self.baseDiameter * scale
+        let canvasSize = Self.baseCanvasSize * scale
+
         if #available(macOS 26.0, *) {
-            NativeAppleSiriOrbView(state: state, diameter: Self.diameter, canvasSize: Self.canvasSize, scale: scale)
-                .frame(width: Self.canvasSize, height: Self.canvasSize)
+            NativeAppleSiriOrbView(state: state, diameter: diameter, canvasSize: canvasSize)
+                .frame(width: canvasSize, height: canvasSize)
         } else {
             // Fallback: simple mic indicator
             let listening = state.personality == 0
@@ -264,7 +269,7 @@ struct OrbView: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white)
             }
-            .frame(width: 30, height: 30)
+            .frame(width: 30 * scale, height: 30 * scale)
         }
     }
 }
