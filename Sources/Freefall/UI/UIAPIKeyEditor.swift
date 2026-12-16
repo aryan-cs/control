@@ -356,33 +356,39 @@ struct UIProviderSetup: View {
     }
 
     private var refreshModelsRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Button(state.refreshing ? "Refreshing…" : "Refresh models", action: refreshModels)
-                .disabled(state.refreshing || !canList)
-                .help(canList ? "Ask \(preset.title) which models it offers" : "Add the key or base URL first")
-            modelListStatus
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Text("Refresh model selection")
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+                Button(state.refreshing ? "Refreshing…" : "Refresh", action: refreshModels)
+                    .disabled(state.refreshing || !canList)
+                    .buttonStyle(.plain)
+                    .controlSize(.small)
+                    .help(canList ? "Ask \(preset.title) which models it offers" : "Add the key or base URL first")
+            }
+            .font(.system(size: 11.5))
+
+            HStack(spacing: 8) {
+                if let error = state.listError {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.uiAccent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                } else if !state.fetchedModels.isEmpty {
+                    Text("\(state.fetchedModels.count) models from \(preset.title).")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                } else if !canList {
+                    Text(settings.needsBaseURL(preset) ? "Enter the base URL to list models." : "Add the key to list models.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
         }
         .onAppear(perform: autoRefreshIfLocal)
-    }
-
-    @ViewBuilder
-    private var modelListStatus: some View {
-        if let error = state.listError {
-            Text(error)
-                .font(.system(size: 11))
-                .foregroundStyle(Color.uiAccent)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-        } else if !state.fetchedModels.isEmpty {
-            Text("\(state.fetchedModels.count) models from \(preset.title).")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-        } else if !canList {
-            Text(settings.needsBaseURL(preset) ? "Enter the base URL to list models." : "Add the key to list models.")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-        }
     }
 
     private var modelOptions: [String] {
@@ -444,23 +450,37 @@ struct UIProviderSetup: View {
     // MARK: Test
 
     private var testRow: some View {
-        HStack(spacing: 10) {
-            Button(state.testing ? "Testing…" : "Test connection", action: runTest)
-                .disabled(state.testing || testBlocker != nil)
-            if state.testing {
-                ProgressView().controlSize(.small)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Text("Test provider connection")
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+                Button(state.testing ? "Testing…" : "Test", action: runTest)
+                    .disabled(state.testing || testBlocker != nil)
+                    .buttonStyle(.plain)
+                    .controlSize(.small)
             }
-            if let blocker = testBlocker, !state.testing {
-                Text(blocker).font(.system(size: 11)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            if let result = state.testResult {
-                Label(result.message, systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(result.ok ? Color.green : Color.red)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+            .font(.system(size: 11.5))
+
+            HStack(spacing: 8) {
+                if state.testing {
+                    ProgressView().controlSize(.small)
+                    Text("Testing…")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                if let blocker = testBlocker, !state.testing {
+                    Text(blocker).font(.system(size: 11)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let result = state.testResult {
+                    Label(result.message, systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(result.ok ? Color.green : Color.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                Spacer(minLength: 0)
             }
         }
     }
