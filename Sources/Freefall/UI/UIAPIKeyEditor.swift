@@ -16,6 +16,7 @@ final class UIProviderSetupState: ObservableObject {
     @Published private(set) var listError: String?
     @Published private(set) var testing = false
     @Published private(set) var testResult: ModelConnectionTest?
+    @Published var modelSearchText = ""
 
     /// Starts over for `preset` (drafts cleared, the saved base URL loaded).
     func reset(for preset: ModelPreset, settings: AppSettings) {
@@ -29,6 +30,7 @@ final class UIProviderSetupState: ObservableObject {
         listError = nil
         testing = false
         testResult = nil
+        modelSearchText = ""
     }
 
     /// Sends a one-word request with `config` and shows the latency or the exact error.
@@ -239,11 +241,75 @@ struct UIProviderSetup: View {
 
     @ViewBuilder
     private var modelRows: some View {
-        Picker("Model", selection: modelBinding) {
-            if currentModel.isEmpty {
-                Text("Choose a model").tag("")
+        // Searchable model picker: type to filter the long list, then tap a model to select it.
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                TextField("Search models", text: $state.modelSearchText)
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                if !state.modelSearchText.isEmpty {
+                    Button("Clear") { state.modelSearchText = "" }
+                        .buttonStyle(.plain)
+                        .controlSize(.small)
+                }
             }
-            ForEach(modelOptions, id: \.self) { Text($0).tag($0) }
+            .padding(.horizontal, 10)
+
+            let filtered = modelOptions.filter {
+                state.modelSearchText.isEmpty || $0.localizedCaseInsensitiveContains(state.modelSearchText)
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if currentModel.isEmpty && state.modelSearchText.isEmpty {
+                        Text("Choose a model")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    ForEach(filtered, id: \.self) { name in
+                        Button {
+                            selectModel(name)
+                        } label: {
+                            HStack {
+                                Text(name)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                if currentModel == name {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(Color.uiAccent)
+                                }
+                            }
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(currentModel == name ? Color.uiAccent.opacity(0.15) : Color.clear)
+                        }
+                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
+                    }
+                    if filtered.isEmpty {
+                        Text("No matching models")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 8)
+                            .padding(.horizontal, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .frame(maxHeight: 260)
+            .background(Color.white.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
         }
         // Onboarding keeps the custom model field (OpenRouter's note says to type any id) but leaves out
         // the list refresh for providers that ship suggestions.
