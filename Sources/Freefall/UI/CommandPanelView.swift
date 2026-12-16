@@ -5,9 +5,9 @@ import FreefallCore
 /// The command panel's content: a compact input row plus, only when there is something to
 /// show, hints, the live transcript, the conversation, activity and confirmation.
 struct CommandPanelView: View {
-    static let width: CGFloat = 640
+    static let width: CGFloat = 550
     static let rowHeight: CGFloat = 60
-    static let cornerRadius: CGFloat = 18
+    static let cornerRadius: CGFloat = 30
 
     @ObservedObject var model: CommandPanelModel
     let meter: CommandPanelVoiceMeter
@@ -73,9 +73,6 @@ private struct CommandPanelInputRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            CommandPanelStatusGlyph(phase: model.phase)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(glyphBackground))
             CommandPanelTextField(
                 text: $model.input,
                 placeholder: "Tell Freefall what to do…",
@@ -84,79 +81,12 @@ private struct CommandPanelInputRow: View {
                 onCreate: { model.textField = $0 }
             )
             .frame(maxWidth: .infinity)
-            if model.phase.isBusy {
-                Button { model.onStop() } label: {
-                    Image(systemName: "stop.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color.white.opacity(0.14)))
-                }
-                .buttonStyle(CommandPanelPressStyle())
-                .help("Stop (press Esc twice)")
-                .accessibilityLabel("Stop")
-            }
             CommandPanelMicButton(isListening: model.isListening, meter: meter) { model.onToggleVoice() }
             CommandPanelMenu(model: model)
         }
         .padding(.leading, 14)
         .padding(.trailing, 12)
         .background(CommandPanelDragArea())
-    }
-
-    private var glyphBackground: Color {
-        switch model.phase {
-        case .error: return Color.red.opacity(0.18)
-        case .idle: return Color.uiAccent.opacity(0.14)
-        default: return Color.uiAccent.opacity(0.2)
-        }
-    }
-}
-
-/// Idle dot, thinking pulse, acting spinner, confirm/paused/error symbols.
-private struct CommandPanelStatusGlyph: View {
-    let phase: AgentPhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Group {
-            switch phase {
-            case .idle:
-                Image(systemName: "sparkle")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.uiAccent)
-            case .starting, .thinking:
-                if reduceMotion {
-                    Circle().fill(Color.uiAccent).frame(width: 8, height: 8)
-                } else {
-                    Circle().fill(Color.uiAccent).frame(width: 8, height: 8)
-                        .phaseAnimator([1.0, 0.3]) { dot, opacity in
-                            dot.opacity(opacity)
-                        } animation: { _ in .easeInOut(duration: 0.75) }
-                }
-            case .acting:
-                ProgressView().controlSize(.small).scaleEffect(0.8)
-            case .confirming:
-                Image(systemName: "hand.raised.fill").font(.system(size: 13)).foregroundStyle(Color.uiAccent)
-            case .paused:
-                Image(systemName: "pause.fill").font(.system(size: 12)).foregroundStyle(.secondary)
-            case .error:
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(.red)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(Self.label(for: phase))
-    }
-
-    private static func label(for phase: AgentPhase) -> String {
-        switch phase {
-        case .idle: return "Ready"
-        case .starting: return "Starting"
-        case .thinking: return "Thinking"
-        case .acting: return "Working"
-        case .confirming: return "Waiting for confirmation"
-        case .paused: return "Paused"
-        case let .error(message): return "Error: \(message)"
-        }
     }
 }
 
@@ -217,25 +147,15 @@ private struct CommandPanelMenu: View {
             Button("New Conversation") { model.onNewConversation() }
             Button("Settings…") { model.onSettings() }
         } label: {
-            // A borderless menu draws its label as plain text, so the pill is drawn around it.
-            Text(ModelChoice.named(model.modelID).name)
-                .font(.system(size: 12, weight: .medium))
+            Image(systemName: "chevron.down")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Color.white.opacity(0.8))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .fixedSize()
-        .padding(.leading, 11)
-        .padding(.trailing, 25)
-        .frame(height: 28)
-        .background(Capsule().fill(Color.white.opacity(0.09)))
-        .overlay(alignment: .trailing) {
-            Image(systemName: "chevron.down")
-                .font(.system(size: 8.5, weight: .bold))
-                .foregroundStyle(Color.white.opacity(0.6))
-                .padding(.trailing, 11)
-                .allowsHitTesting(false)
-        }
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
+        .frame(width: 30, height: 30)
+        .background(Circle().fill(Color.white.opacity(0.08)))
+        .overlay(Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
         .help(ModelChoice.named(model.modelID).detail)
     }
 }
