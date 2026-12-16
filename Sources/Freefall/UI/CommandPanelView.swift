@@ -82,13 +82,25 @@ private struct CommandPanelInputRow: View {
                     onCreate: { model.textField = $0 }
                 )
                 if model.input.isEmpty {
-                    Text(model.liveTranscript.flatMap { $0.isEmpty ? nil : $0 } ?? "Tell Freefall what to do…")
-                        .font(.system(size: 17))
-                        .foregroundStyle(Color.white.opacity(model.liveTranscript?.isEmpty == false ? 0.78 : 0.42))
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                        .allowsHitTesting(false)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    if let transcript = model.liveTranscript, !transcript.isEmpty {
+                        // Live speech: right-aligned so it reads like dictated input.
+                        Text(transcript)
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color.white.opacity(0.78))
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .allowsHitTesting(false)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    } else {
+                        // Placeholder hint: always left-aligned.
+                        Text("Tell Freefall what to do…")
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color.white.opacity(0.42))
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .allowsHitTesting(false)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
             .frame(maxWidth: .infinity)
