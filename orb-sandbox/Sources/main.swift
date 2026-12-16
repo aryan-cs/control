@@ -89,8 +89,10 @@ extension Glass {
 @MainActor
 final class SiriOrbState: ObservableObject {
     @Published var personality: SiriPersonality = .attending
-    @Published var audioPowerLevel: Float = -24.0
+    @Published var audioPowerLevel: Float = -62.0
     @Published var isVisible: Bool = false
+    @Published var orbScale: CGFloat = 0.92
+    @Published var orbOpacity: Double = 0.0
 }
 
 @available(macOS 26.0, *)
@@ -143,6 +145,8 @@ struct NativeAppleSiriOrbView: View {
                         in: Circle()
                     )
             }
+            .scaleEffect(state.orbScale)
+            .opacity(state.orbOpacity)
             .frame(width: diameter + 160, height: diameter + 160)
         }
         .preferredColorScheme(.dark)
@@ -178,7 +182,7 @@ final class OrbPanelController {
         panel.level = .floating
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        panel.alphaValue = 0.0
+        panel.alphaValue = 1.0
 
         if #available(macOS 26.0, *) {
             let hosting = NSHostingView(rootView: NativeAppleSiriOrbView(state: state, diameter: orbDiameter))
@@ -202,42 +206,38 @@ final class OrbPanelController {
             let y = vf.minY + 90
             panel.setFrameOrigin(NSPoint(x: x, y: y))
         }
+        state.orbScale = 0.92
+        state.orbOpacity = 0.0
         state.isVisible = true
+        panel.alphaValue = 1.0
         panel.orderFrontRegardless()
 
-        if let layer = panel.contentView?.layer {
-            layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
-            layer.position = CGPoint(x: panelSize / 2, y: panelSize / 2)
-            let spring = CASpringAnimation(keyPath: "transform.scale")
-            spring.fromValue = 0.84
-            spring.toValue = 1.0
-            spring.damping = 18
-            spring.stiffness = 280
-            spring.mass = 1.0
-            spring.duration = spring.settlingDuration
-            layer.add(spring, forKey: "spawnScale")
+        // Matches Apple's 60 FPS animate-in (`apple_anim_in_strip.png`):
+        // Immediate bright pop-in (60ms fade) + smooth 0.92 -> 1.00 bloom over ~280ms
+        withAnimation(.easeOut(duration: 0.06)) {
+            state.orbOpacity = 1.0
         }
-
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.18
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            panel.animator().alphaValue = 1.0
+        withAnimation(.easeOut(duration: 0.28)) {
+            state.orbScale = 1.0
         }
     }
 
     func hide() {
         guard let panel, state.isVisible else { return }
         state.isVisible = false
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.15
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0.0
-        }, completionHandler: { [weak self] in
+
+        // Matches Apple's 60 FPS animate-out (`siri_live_out_strip.png`):
+        // Snappy ~65ms dissolve (3-4 frames @ 60fps) with subtle 1.00 -> 0.86 shrink
+        withAnimation(.easeIn(duration: 0.065)) {
+            state.orbOpacity = 0.0
+            state.orbScale = 0.86
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
             Task { @MainActor in
                 guard let self, !self.state.isVisible else { return }
                 panel.orderOut(nil)
             }
-        })
+        }
     }
 
     func toggle() {
@@ -263,6 +263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var comboActive = false
     private var modeMenuItem: NSMenuItem?
     var autoShowOrigin: NSPoint?
+    var autoHideAfter: Double?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         orbController = OrbPanelController()
@@ -270,6 +271,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupHotkeyMonitors()
         if let origin = autoShowOrigin {
             orbController.show(at: origin)
+            if let delay = autoHideAfter {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    self?.orbController.hide()
+                }
+            }
         }
     }
 
@@ -339,6 +345,10 @@ let args = CommandLine.arguments
 if let idx = args.firstIndex(of: "--show-at"), idx + 2 < args.count,
    let x = Double(args[idx + 1]), let y = Double(args[idx + 2]) {
     delegate.autoShowOrigin = NSPoint(x: x, y: y)
+}
+if let idx = args.firstIndex(of: "--hide-after"), idx + 1 < args.count,
+   let sec = Double(args[idx + 1]) {
+    delegate.autoHideAfter = sec
 }
 app.delegate = delegate
 app.run()
