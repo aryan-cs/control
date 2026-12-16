@@ -538,19 +538,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.info("hold pressed: double-tap detected, toggling recording")
             toggleRecording()
         } else {
-            // First press of a potential double-tap. Toggle the panel right away so a single tap
-            // responds without waiting for the double-tap window to expire. If a second press
-            // arrives within `doubleTapWindow`, `toggleRecording` will show the panel again
-            // when starting recording.
+            // First press of a potential double-tap. Do not toggle the panel yet: if a second
+            // press arrives within `doubleTapWindow`, `toggleRecording` handles it (opening the
+            // panel in recording mode if needed). Only when the timer expires without a second
+            // press do we treat this as a single tap and toggle the panel.
             holdKeyState = .awaitingSecondPress
             doubleTapFirstPressTime = now
-            togglePanel()
             holdKeyTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(Self.doubleTapWindow * 1_000_000_000))
                 guard let self, !Task.isCancelled, self.holdKeyState == .awaitingSecondPress else { return }
-                // Timer expired without a second press: the single tap was already handled above.
+                // Timer expired without a second press: single tap. Toggle the panel.
                 self.holdKeyState = .idle
                 self.doubleTapFirstPressTime = 0
+                self.togglePanel()
             }
         }
     }

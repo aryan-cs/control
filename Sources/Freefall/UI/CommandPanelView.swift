@@ -19,27 +19,34 @@ struct CommandPanelView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 0) {
-            CommandPanelInputRow(model: model, meter: meter, orbState: orbState)
-                .frame(height: model.isTextless ? nil : Self.rowHeight)
-            if model.hasDetails {
-                CommandPanelDetails(model: model)
-                    .transition(.opacity)
+        if model.isTextless {
+            // Textless mode: only the orb, no panel chrome, no background, no buttons.
+            OrbView(state: orbState)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .environment(\.colorScheme, .dark)
+        } else {
+            VStack(spacing: 0) {
+                CommandPanelInputRow(model: model, meter: meter, orbState: orbState)
+                    .frame(height: Self.rowHeight)
+                if model.hasDetails {
+                    CommandPanelDetails(model: model)
+                        .transition(.opacity)
+                }
             }
+            .frame(width: Self.width)
+            .background(background)
+            .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+            .fixedSize(horizontal: false, vertical: true)
+            // The window follows this height (a preference key never reached the window here).
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+                model.onContentHeightChange(height)
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: model.hasDetails)
+            // minHeight 0: until the window has grown, overflow goes below instead of the content
+            // being centered and cut off at the top.
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .environment(\.colorScheme, .dark)
         }
-        .frame(width: Self.width)
-        .background(background)
-        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
-        .fixedSize(horizontal: false, vertical: true)
-        // The window follows this height (a preference key never reached the window here).
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
-            model.onContentHeightChange(height)
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: model.hasDetails)
-        // minHeight 0: until the window has grown, overflow goes below instead of the content
-        // being centered and cut off at the top.
-        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
-        .environment(\.colorScheme, .dark)
     }
 
     /// The panel's own backing, only when the window is not supplying Liquid Glass. With the
@@ -74,57 +81,47 @@ private struct CommandPanelInputRow: View {
     let orbState: OrbState
 
     var body: some View {
-        if model.isTextless {
-            // Textless mode: show only the orb, centered, nothing else behind it.
-            OrbView(state: orbState)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.leading, 20)
-                .padding(.trailing, 12)
-                .background(CommandPanelDragArea())
-        } else {
-            // Normal mode: text input row with mic and menu buttons.
-            HStack(spacing: 10) {
-                ZStack(alignment: .leading) {
-                    CommandPanelTextField(
-                        text: $model.input,
-                        showsTranscript: model.input.isEmpty && model.liveTranscript?.isEmpty == false,
-                        onReturn: { model.onReturn() },
-                        onEscape: { model.onEscape() },
-                        onCreate: { model.textField = $0 }
-                    )
-                    if model.input.isEmpty {
-                        if let transcript = model.liveTranscript, !transcript.isEmpty {
-                            // Live speech: left-aligned in the input row, matching typed text.
-                            // User speech is right-aligned only when shown below in the conversation.
-                            Text(transcript)
-                                .font(.system(size: 17))
-                                .foregroundStyle(Color.white.opacity(0.78))
-                                .lineLimit(1)
-                                .truncationMode(.head)
-                                .allowsHitTesting(false)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } else {
-                            // Placeholder hint: always left-aligned.
-                            Text("Tell Freefall what to do…")
-                                .font(.system(size: 17))
-                                .foregroundStyle(Color.white.opacity(0.42))
-                                .lineLimit(1)
-                                .truncationMode(.head)
-                                .allowsHitTesting(false)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
+        HStack(spacing: 10) {
+            ZStack(alignment: .leading) {
+                CommandPanelTextField(
+                    text: $model.input,
+                    showsTranscript: model.input.isEmpty && model.liveTranscript?.isEmpty == false,
+                    onReturn: { model.onReturn() },
+                    onEscape: { model.onEscape() },
+                    onCreate: { model.textField = $0 }
+                )
+                if model.input.isEmpty {
+                    if let transcript = model.liveTranscript, !transcript.isEmpty {
+                        // Live speech: left-aligned in the input row, matching typed text.
+                        // User speech is right-aligned only when shown below in the conversation.
+                        Text(transcript)
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color.white.opacity(0.78))
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .allowsHitTesting(false)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        // Placeholder hint: always left-aligned.
+                        Text("Tell Freefall what to do…")
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color.white.opacity(0.42))
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .allowsHitTesting(false)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .frame(maxWidth: .infinity)
-                CommandPanelMicButton(isListening: model.isListening, meter: meter) {
-                    model.onToggleVoice()
-                }
-                CommandPanelMenu(model: model)
             }
-            .padding(.leading, 20)
-            .padding(.trailing, 12)
-            .background(CommandPanelDragArea())
+            .frame(maxWidth: .infinity)
+            CommandPanelMicButton(isListening: model.isListening, meter: meter) {
+                model.onToggleVoice()
+            }
+            CommandPanelMenu(model: model)
         }
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
+        .background(CommandPanelDragArea())
     }
 }
 

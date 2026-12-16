@@ -20,6 +20,10 @@ final class CommandPanelController: PanelPresenting {
 
     /// Content height reported by SwiftUI; the panel's top edge stays put as it changes.
     private var contentHeight: CGFloat = CommandPanelView.rowHeight
+    /// The width the panel should have: full width in normal mode, compact in textless mode.
+    private var panelWidth: CGFloat {
+        model.isTextless ? Self.textlessPanelWidth : CommandPanelView.width
+    }
     private var resizeScheduled = false
     /// Top-left (Cocoa) of the panel after the user dragged it; reused for this session.
     private var draggedTopLeft: NSPoint?
@@ -44,6 +48,8 @@ final class CommandPanelController: PanelPresenting {
 
     private static let topInset: CGFloat = 10
     private static let doubleEscapeInterval: TimeInterval = 1
+    /// Panel width in textless mode: just big enough for the 102pt orb with a little padding.
+    private static let textlessPanelWidth: CGFloat = 140
     /// A Return this soon after the confirm card appears was already on its way: it doesn't approve.
     private static let confirmReturnDelay: TimeInterval = 0.4
     /// How long the panel stays click-through after the agent's pointer arrives under it.
@@ -58,6 +64,7 @@ final class CommandPanelController: PanelPresenting {
         self.settings = settings
         model = CommandPanelModel(modelID: settings.model)
         model.isTextless = settings.textless
+        contentHeight = model.isTextless ? Self.textlessPanelWidth : CommandPanelView.rowHeight
         panel = CommandPanelWindow(
             contentRect: NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
@@ -183,7 +190,8 @@ final class CommandPanelController: PanelPresenting {
         panel.worksWhenModal = true
         panel.appearance = NSAppearance(named: .darkAqua)
 
-        let usesExternalGlass = UIGlass.isAvailable
+        // In textless mode the panel is just the orb: no Liquid Glass backing behind it.
+        let usesExternalGlass = UIGlass.isAvailable && !model.isTextless
         let host = CommandPanelHostingView(rootView: CommandPanelView(
             model: model, meter: meter, orbState: orbState, usesExternalGlass: usesExternalGlass))
         host.sizingOptions = []
@@ -200,7 +208,7 @@ final class CommandPanelController: PanelPresenting {
             }
         } else {
             host.autoresizingMask = [.width, .height]
-            host.frame = NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight)
+            host.frame = NSRect(x: 0, y: 0, width: panelWidth, height: contentHeight)
             panel.contentView = host
         }
 
@@ -658,12 +666,12 @@ final class CommandPanelController: PanelPresenting {
     private func resizeKeepingTop() {
         let frame = panel.frame
         guard abs(frame.height - contentHeight) > 0.5 else { return }
-        applyFrame(NSRect(x: frame.minX, y: frame.maxY - contentHeight, width: CommandPanelView.width, height: contentHeight))
+        applyFrame(NSRect(x: frame.minX, y: frame.maxY - contentHeight, width: panelWidth, height: contentHeight))
     }
 
     /// The dragged position if it is still on a screen, else top center of the screen with the mouse.
     private func initialFrame() -> NSRect {
-        let size = NSSize(width: CommandPanelView.width, height: contentHeight)
+        let size = NSSize(width: panelWidth, height: contentHeight)
         if let topLeft = draggedTopLeft,
            NSScreen.screens.contains(where: { $0.frame.contains(NSPoint(x: topLeft.x + 40, y: topLeft.y - 10)) }) {
             return NSRect(x: topLeft.x, y: topLeft.y - size.height, width: size.width, height: size.height)
