@@ -95,21 +95,14 @@ private struct CommandPanelMicButton: View {
     @ObservedObject var meter: CommandPanelVoiceMeter
     let action: () -> Void
 
-    private static let barWeights: [CGFloat] = [0.45, 0.8, 1.0, 0.7, 0.4]
-
     var body: some View {
         Button(action: action) {
             ZStack {
                 if isListening {
-                    Circle().fill(Color.uiAccent.opacity(0.16))
-                    HStack(spacing: 2) {
-                        ForEach(Self.barWeights.indices, id: \.self) { index in
-                            Capsule()
-                                .fill(Color.uiAccent)
-                                .frame(width: 2.5, height: 3 + 11 * meter.level * Self.barWeights[index])
-                        }
-                    }
-                    .animation(.easeOut(duration: 0.08), value: meter.level)
+                    Circle().fill(Color(nsColor: Brand.recording))
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.white)
                 } else {
                     Circle().fill(Color.white.opacity(0.08))
                     Image(systemName: "mic.fill")
