@@ -190,11 +190,11 @@ struct UIProviderSetup: View {
 
                     HStack(spacing: 8) {
                         if hasKey {
-                            Text("............")
-                                .font(.system(size: 12, design: .monospaced))
+                            Text("..................")
+                                .font(.system(size: 14, design: .monospaced))
                                 .foregroundStyle(.secondary)
                                 .frame(height: 24)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .frame(maxWidth: .infinity, alignment: .center)
                                 .background(Color.white.opacity(0.08))
                                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
@@ -210,7 +210,8 @@ struct UIProviderSetup: View {
                                 .labelsHidden()
                                 .multilineTextAlignment(.leading)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .frame(height: 24)
+                                .frame(maxWidth: .infinity)
                                 .onSubmit(saveKey)
 
                             Button("Save", action: saveKey)
@@ -220,11 +221,6 @@ struct UIProviderSetup: View {
                     }
                 }
                 .font(.system(size: 11.5))
-                if !requiresKey {
-                    Text("Optional: only if the server asks for one.")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                }
                 if state.saveFailed {
                     Text("Couldn't update the key in your Keychain.")
                         .font(.system(size: 11.5))
