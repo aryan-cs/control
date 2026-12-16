@@ -177,51 +177,54 @@ struct UIProviderSetup: View {
                     .foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 10) {
-                    Text("API key")
-                        .foregroundStyle(.primary)
-                    if hasKey {
-                        Text("............")
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .frame(height: 24)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .background(Color.white.opacity(0.08))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    HStack(spacing: 4) {
+                        Text("API key")
                         Image(systemName: "info.circle")
-                            .font(.system(size: 11))
+                            .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                             .help("Saved in your Keychain")
-                    } else {
-                        SecureField("API key", text: $state.keyDraft, prompt: Text(keyPlaceholder))
-                            .labelsHidden()
-                            .multilineTextAlignment(.leading)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(maxWidth: 300)
-                            .onSubmit(saveKey)
                     }
-                    if hasKey {
-                        Button(action: removeKey) {
-                            Image(systemName: "trash.fill")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(Color(nsColor: Brand.recording))
-                        }
-                        .buttonStyle(.plain)
-                        
-                        .help("Remove saved key")
-                    } else {
-                        Button("Save", action: saveKey)
-                            
-                            .disabled(state.keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .help("Save API key")
-                        if !requiresKey {
-                            Text("Optional: only if the server asks for one.")
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    .foregroundStyle(.primary)
+
                     Spacer(minLength: 0)
+
+                    HStack(spacing: 8) {
+                        if hasKey {
+                            Text("............")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .frame(height: 24)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .background(Color.white.opacity(0.08))
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+                            Button(action: removeKey) {
+                                Image(systemName: "trash.fill")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Color(nsColor: Brand.recording))
+                            }
+                            .buttonStyle(.plain)
+                            .help("Remove saved key")
+                        } else {
+                            SecureField("API key", text: $state.keyDraft, prompt: Text(keyPlaceholder))
+                                .labelsHidden()
+                                .multilineTextAlignment(.leading)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .onSubmit(saveKey)
+
+                            Button("Save", action: saveKey)
+                                .disabled(state.keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                .help("Save API key")
+                        }
+                    }
                 }
                 .font(.system(size: 11.5))
+                if !requiresKey {
+                    Text("Optional: only if the server asks for one.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                }
                 if state.saveFailed {
                     Text("Couldn't update the key in your Keychain.")
                         .font(.system(size: 11.5))
