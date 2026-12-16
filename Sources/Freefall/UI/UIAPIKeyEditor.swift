@@ -201,18 +201,18 @@ struct UIProviderSetup: View {
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Color(nsColor: Brand.recording))
                         }
-                        .buttonStyle(.plain)
+                        
                         .help("Remove saved key")
                         Button(action: {}) {
                             Image(systemName: "info.circle")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                         }
-                        .buttonStyle(.plain)
+                        
                         .help("Saved in your Keychain")
                     } else {
                         Button("Save", action: saveKey)
-                            .buttonStyle(.plain)
+                            
                             .disabled(state.keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .help("Save API key")
                         if !requiresKey {
@@ -274,7 +274,7 @@ struct UIProviderSetup: View {
                     .labelsHidden()
                 if !state.modelSearchText.isEmpty {
                     Button("Clear") { state.modelSearchText = "" }
-                        .buttonStyle(.plain)
+                        
                         .controlSize(.small)
                 }
             }
@@ -314,7 +314,7 @@ struct UIProviderSetup: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(currentModel == name ? Color.uiAccent.opacity(0.15) : Color.clear)
                         }
-                        .buttonStyle(.plain)
+                        
                         .contentShape(Rectangle())
                     }
                     if filtered.isEmpty {
@@ -351,7 +351,7 @@ struct UIProviderSetup: View {
                 .onSubmit(useCustomModel)
             Button("Use", action: useCustomModel)
                 .disabled(state.customModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .buttonStyle(.plain)
+                
                 .controlSize(.small)
             Spacer(minLength: 0)
         }
@@ -366,7 +366,7 @@ struct UIProviderSetup: View {
                 Spacer(minLength: 0)
                 Button(state.refreshing ? "Refreshing…" : "Refresh", action: refreshModels)
                     .disabled(state.refreshing || !canList)
-                    .buttonStyle(.plain)
+                    
                     .controlSize(.small)
                     .help(canList ? "Ask \(preset.title) which models it offers" : "Add the key or base URL first")
             }
@@ -460,7 +460,7 @@ struct UIProviderSetup: View {
                 Spacer(minLength: 0)
                 Button(state.testing ? "Testing…" : "Test", action: runTest)
                     .disabled(state.testing || testBlocker != nil)
-                    .buttonStyle(.plain)
+                    
                     .controlSize(.small)
             }
             .font(.system(size: 11.5))
