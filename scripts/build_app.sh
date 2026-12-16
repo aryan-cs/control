@@ -74,6 +74,10 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BINARY" "$APP_DIR/Contents/MacOS/$APP_NAME"
 cp "$ICON_CACHE" "$APP_DIR/Contents/Resources/AppIcon.icns"
+# Copy cursor resource
+if [[ -f "$BUILD_DIR/cache/cursors/cursor-white.png" ]]; then
+    cp "$BUILD_DIR/cache/cursors/cursor-white.png" "$APP_DIR/Contents/Resources/cursor-white.png"
+fi
 printf 'APPL????' > "$APP_DIR/Contents/PkgInfo"
 
 cat > "$APP_DIR/Contents/Info.plist" <<PLIST

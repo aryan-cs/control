@@ -393,6 +393,10 @@ private struct SettingsView: View {
                 ForEach(screenshotWidths, id: \.self) { Text("\($0) px").tag($0) }
             }
             .pickerStyle(.segmented)
+            Picker("Glass level", selection: $settings.glassLevel) {
+                ForEach(GlassLevel.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.segmented)
             Stepper(value: $settings.maxStepsPerTask, in: 5...200, step: 5) {
                 LabeledContent("Max steps per task", value: "\(settings.maxStepsPerTask)")
             }

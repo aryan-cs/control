@@ -28,6 +28,33 @@ enum MouseSpeed: String, CaseIterable, Identifiable {
     }
 }
 
+/// Glass tint intensity level for the Liquid Glass panel background.
+/// Level 1: Subtle (like Dock), Level 2: Medium, Level 3: Strong.
+enum GlassLevel: Int, CaseIterable, Identifiable, Codable {
+    case subtle = 1
+    case medium = 2
+    case strong = 3
+
+    var id: Int { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .subtle: return "Subtle"
+        case .medium: return "Medium"
+        case .strong: return "Strong"
+        }
+    }
+
+    /// The tint color for this glass level (darker = stronger glass effect).
+    var tintColor: NSColor {
+        switch self {
+        case .subtle: return NSColor.black.withAlphaComponent(0.18)   // ~Dock-like
+        case .medium: return NSColor.black.withAlphaComponent(0.28)   // Default
+        case .strong: return NSColor.black.withAlphaComponent(0.40)
+        }
+    }
+}
+
 /// Global shortcut that shows/hides the Freefall panel.
 enum HotKeyPreset: String, CaseIterable, Identifiable {
     case controlOptionSpace, controlSpace, optionSpace, commandShiftSpace
@@ -456,6 +483,7 @@ final class AppSettings: ObservableObject {
     @Published var screenshotWidth: Int { didSet { defaults.set(screenshotWidth, forKey: Keys.screenshotWidth) } }
     @Published var maxStepsPerTask: Int { didSet { defaults.set(maxStepsPerTask, forKey: Keys.maxSteps) } }
     @Published var customInstructions: String { didSet { defaults.set(customInstructions, forKey: Keys.custom) } }
+    @Published var glassLevel: GlassLevel { didSet { defaults.set(glassLevel.rawValue, forKey: Keys.glassLevel) } }
     /// Override for the `claude` binary path; empty = auto-detect.
     @Published var claudePath: String { didSet { defaults.set(claudePath, forKey: Keys.claudePath) } }
     /// BCP-47 locale for speech recognition; empty = system language.
@@ -486,6 +514,8 @@ final class AppSettings: ObservableObject {
         let steps = defaults.integer(forKey: Keys.maxSteps)
         maxStepsPerTask = steps > 0 ? steps : 40
         customInstructions = defaults.string(forKey: Keys.custom) ?? ""
+        let glassLevelRaw = defaults.integer(forKey: Keys.glassLevel)
+        glassLevel = GlassLevel(rawValue: glassLevelRaw) ?? .medium
         claudePath = defaults.string(forKey: Keys.claudePath) ?? ""
         voiceLocale = defaults.string(forKey: Keys.voiceLocale) ?? ""
         let pause = defaults.double(forKey: Keys.voicePause)
@@ -669,6 +699,7 @@ final class AppSettings: ObservableObject {
         static let keepAnnotations = "keepAnnotations"
         static let pauseOnInput = "pauseOnUserInput"
         static let instantCommands = "instantCommands"
+        static let glassLevel = "glassLevel"
         static let onboarded = "hasCompletedOnboarding"
     }
 }

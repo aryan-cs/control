@@ -27,7 +27,7 @@ class UIActiveGlassPanel: NSPanel {
 @available(macOS 26.0, *)
 final class UIGlassHostView: NSView {
     private let compositorAwakener = NSVisualEffectView()
-    private let glassView = NSGlassEffectView()
+    let glassView = NSGlassEffectView()
 
     /// Dims the glass like the Dock's: matched against the real Dock over gray backgrounds from 14%
     /// to 50% with the system's glass tint setting at its default (within one level of 255 above 30%).
@@ -44,7 +44,7 @@ final class UIGlassHostView: NSView {
         contentView: NSView,
         cornerRadius: CGFloat,
         style: NSGlassEffectView.Style = .clear,
-        tintColor: NSColor? = UIGlassHostView.dockMatchedTint
+        tintColor: NSColor
     ) {
         self.cornerRadius = cornerRadius
         super.init(frame: .zero)
@@ -110,9 +110,9 @@ enum UIGlass {
     }
 
     @MainActor
-    static func host(for contentView: NSView, cornerRadius: CGFloat) -> NSView {
+    static func host(for contentView: NSView, cornerRadius: CGFloat, glassLevel: GlassLevel = .medium) -> NSView {
         if #available(macOS 26.0, *) {
-            return UIGlassHostView(contentView: contentView, cornerRadius: cornerRadius)
+            return UIGlassHostView(contentView: contentView, cornerRadius: cornerRadius, tintColor: glassLevel.tintColor)
         }
         return contentView
     }

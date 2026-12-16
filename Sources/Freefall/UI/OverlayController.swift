@@ -464,27 +464,62 @@ private final class OverlayScreenLayers {
 
     /// An accent pointer whose tip is the layer's origin, with a "Freefall" pill below-right.
     private static func buildCursorBadge(in badge: CALayer, scale: CGFloat) {
-        let pointer = CAShapeLayer()
-        let path = CGMutablePath()
-        path.addLines(between: [
-            CGPoint(x: 0, y: 0), CGPoint(x: 0, y: 17), CGPoint(x: 4.6, y: 13),
-            CGPoint(x: 7.6, y: 19.6), CGPoint(x: 10.2, y: 18.5), CGPoint(x: 7.2, y: 12), CGPoint(x: 13, y: 12),
-        ])
-        path.closeSubpath()
-        pointer.path = path
-        pointer.fillColor = Brand.accent.cgColor
-        pointer.strokeColor = NSColor.white.cgColor
-        pointer.lineWidth = 1.25
-        pointer.lineJoin = .round
-        pointer.contentsScale = scale
-        pointer.shadowPath = path
-        pointer.shadowColor = NSColor.black.cgColor
-        pointer.shadowOpacity = 0.3
-        pointer.shadowRadius = 1.5
-        pointer.shadowOffset = CGSize(width: 0, height: 1)
-        badge.addSublayer(pointer)
+        // Load cursor image from app bundle
+        let bundle = Bundle.main
+        let cursorImage: NSImage?
+        if let url = bundle.url(forResource: "cursor-white", withExtension: "png"),
+           let image = NSImage(contentsOf: url) {
+            cursorImage = image
+        } else {
+            cursorImage = nil
+        }
 
-        let text = "Freefall" // the agent, whichever model drives it
+        let pointerLayer = CALayer()
+        if let image = cursorImage {
+            // Use the cursor image from bundle
+            pointerLayer.contents = image
+            // The image is 64x64 @2x, so 32x32 points. The hotspot (tip) is at top-left area.
+            // Standard cursor hotspot is typically around (2, 2) from top-left for an arrow cursor.
+            // We'll center the image so the tip is at the layer's origin (0, 0).
+            let imageSize = CGSize(width: 32, height: 32) // points
+            pointerLayer.bounds = CGRect(x: 0, y: 0, width: imageSize.width, height: imageSize.height)
+            // Position the layer so the cursor tip (hotspot) is at the badge's origin
+            // The hotspot in our image is roughly at (2, 2) from top-left
+            pointerLayer.anchorPoint = CGPoint(x: 2.0 / 32.0, y: 2.0 / 32.0)
+        } else {
+            // Fallback: draw the classic macOS arrow cursor shape, filled white
+            let pointer = CAShapeLayer()
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: 2, y: 28))
+            path.addLine(to: CGPoint(x: 2, y: 4))
+            path.addLine(to: CGPoint(x: 12, y: 12))
+            path.addLine(to: CGPoint(x: 7, y: 12))
+            path.addLine(to: CGPoint(x: 7, y: 2))
+            path.addLine(to: CGPoint(x: 22, y: 14))
+            path.addLine(to: CGPoint(x: 7, y: 26))
+            path.addLine(to: CGPoint(x: 7, y: 16))
+            path.addLine(to: CGPoint(x: 12, y: 16))
+            path.closeSubpath()
+            pointer.path = path
+            pointer.fillColor = NSColor.white.cgColor
+            pointer.strokeColor = NSColor.black.withAlphaComponent(0.3).cgColor
+            pointer.lineWidth = 0.5
+            pointer.lineJoin = .round
+            pointer.contentsScale = scale
+            pointer.shadowPath = path
+            pointer.shadowColor = NSColor.black.cgColor
+            pointer.shadowOpacity = 0.3
+            pointer.shadowRadius = 1.5
+            pointer.shadowOffset = CGSize(width: 0, height: 1)
+            pointerLayer.addSublayer(pointer)
+            pointerLayer.bounds = CGRect(x: 0, y: 0, width: 24, height: 30)
+            pointerLayer.anchorPoint = CGPoint(x: 2.0 / 24.0, y: 2.0 / 30.0) // hotspot at tip
+        }
+        pointerLayer.contentsScale = scale
+        badge.addSublayer(pointerLayer)
+
+        // "Freefall" pill badge below-right of cursor
+        let text = "Freefall"
         let size = OverlayDrawing.pillSize(for: text)
         let pill = CALayer()
         pill.frame = CGRect(x: 13, y: 18, width: size.width, height: size.height)

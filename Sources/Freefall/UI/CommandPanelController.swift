@@ -13,7 +13,9 @@ final class CommandPanelController: PanelPresenting {
     private let model: CommandPanelModel
     private let meter = CommandPanelVoiceMeter()
     private let panel: CommandPanelWindow
+    private let settings: AppSettings
     private var subscriptions: Set<AnyCancellable> = []
+    private var glassHostView: NSView?
 
     /// Content height reported by SwiftUI; the panel's top edge stays put as it changes.
     private var contentHeight: CGFloat = CommandPanelView.rowHeight
@@ -51,6 +53,7 @@ final class CommandPanelController: PanelPresenting {
     private static let idleResetThrottle: TimeInterval = 0.8
 
     init(settings: AppSettings) {
+        self.settings = settings
         model = CommandPanelModel(modelID: settings.model)
         panel = CommandPanelWindow(
             contentRect: NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight),
@@ -59,6 +62,7 @@ final class CommandPanelController: PanelPresenting {
             defer: true)
         configurePanel()
         wireModel()
+        observeGlassLevel()
 
         settings.$model
             .removeDuplicates()
@@ -179,7 +183,13 @@ final class CommandPanelController: PanelPresenting {
             // Liquid Glass backing (macOS 26+), as Speak's recorder pill: the glass host
             // supplies the tint and rim, and the panel reports an active appearance so the
             // glass does not flatten while the panel is not key.
-            panel.contentView = UIGlass.host(for: host, cornerRadius: CommandPanelView.cornerRadius)
+            if #available(macOS 26.0, *) {
+                let glassHost = UIGlass.host(for: host, cornerRadius: CommandPanelView.cornerRadius, glassLevel: settings.glassLevel)
+                self.glassHostView = glassHost
+                panel.contentView = glassHost
+            } else {
+                panel.contentView = host
+            }
         } else {
             host.autoresizingMask = [.width, .height]
             host.frame = NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight)
@@ -190,6 +200,22 @@ final class CommandPanelController: PanelPresenting {
         panel.onReturn = { [weak self] in self?.handleReturn() }
         panel.onUserInteraction = { [weak self] in self?.noteUserInteraction() }
         panel.onPointerDown = { [weak self] down in self?.pointerDownChanged(down) }
+    }
+
+    private func observeGlassLevel() {
+        settings.$glassLevel
+            .removeDuplicates()
+            .sink { [weak self] level in
+                MainActor.assumeIsolated { self?.updateGlassLevel(level) }
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func updateGlassLevel(_ level: GlassLevel) {
+        if #available(macOS 26.0, *) {
+            guard let glassHost = glassHostView as? UIGlassHostView else { return }
+            glassHost.glassView.tintColor = level.tintColor
+        }
     }
 
     private func wireModel() {
