@@ -110,8 +110,8 @@ struct UIProviderSetup: View {
             if preset.allowsCustomBaseURL { baseURLRow }
             if showsKeyField { keyRow }
             modelRows
-            if !compact { imageRow }
             testRow
+            if !compact { imageRow }
         }
     }
 
@@ -465,25 +465,29 @@ struct UIProviderSetup: View {
             }
             .font(.system(size: 11.5))
 
-            HStack(spacing: 8) {
+            Group {
                 if state.testing {
-                    ProgressView().controlSize(.small)
-                    Text("Testing…")
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Testing…")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else if let blocker = testBlocker {
+                    Text(blocker)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                }
-                if let blocker = testBlocker, !state.testing {
-                    Text(blocker).font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-                if let result = state.testResult {
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if let result = state.testResult {
                     Label(result.message, systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.system(size: 11))
                         .foregroundStyle(result.ok ? Color.green : Color.red)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer(minLength: 0)
             }
         }
     }
