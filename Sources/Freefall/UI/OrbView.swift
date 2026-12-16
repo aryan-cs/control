@@ -25,15 +25,10 @@ enum SiriPersonality: UInt8, CaseIterable {
     case responding = 2
     case unresolved = 3
 
-    /// Exact `DesignLibrary` `SiriRecipe` subvariant name used by `CampoUIInternal`.
-    var subvariantName: String {
-        switch self {
-        case .attending:  return "listening"
-        case .thinking:   return "thinking"
-        case .responding: return "listening" // keeps full Liquid Glass orb refraction while wave reacts to speech
-        case .unresolved: return "listening"
-        }
-    }
+    /// Keeping `"listening"` across all personalities preserves the glossy Liquid Glass orb rim
+    /// and lets `DesignLibrary`'s `SiriWaveLayer` natively spring-morph between the listening wave
+    /// (`waveR`) and the spinning fluid dots (`dotsR`) without recreating the glass recipe.
+    var subvariantName: String { "listening" }
 }
 
 @available(macOS 26.0, *)
@@ -86,7 +81,10 @@ extension Glass {
 final class OrbState: ObservableObject {
     /// Personality raw value (0=attending, 1=thinking, 2=responding, 3=unresolved).
     @Published var personality: Int = 0
+    /// Perceptually mapped audio power level in dB (`-62 dB` idle silence to `-4 dB` active speech).
     @Published var audioPowerLevel: Float = -62.0
+    /// Normalized 0...1 live voice energy used to drive organic orb size/undulation scaling.
+    @Published var voiceLevel: Float = 0.0
     @Published var isVisible: Bool = false
     /// SwiftUI animate-in (0.92 -> 1.00 over 280ms) and animate-out (1.00 -> 0.86 over 65ms).
     @Published var orbScale: CGFloat = 1.0
@@ -102,6 +100,14 @@ private struct NativeAppleSiriOrbView: View {
     let diameter: CGFloat
     let canvasSize: CGFloat
 
+    /// Staggered X/Y spring scale matching CampoUIInternal's `thinkingScaleX`, `thinkingScaleY`,
+    /// `thinkingScaleSpring` (0.35s), and `thinkingScaleYDelay` (0.06s) on listening <-> thinking transitions.
+    @State private var morphScaleX: CGFloat = 1.0
+    @State private var morphScaleY: CGFloat = 1.0
+    /// Spring-smoothed voice expansion so the orb visibly grows and breathes as you speak.
+    @State private var voiceScale: CGFloat = 1.0
+    @State private var transitionGeneration: UInt64 = 0
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !state.isVisible)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
@@ -109,21 +115,32 @@ private struct NativeAppleSiriOrbView: View {
             let power: Float = {
                 switch personality {
                 case .attending:
-                    // Idle listening silence in dB (-62 dB -> subtle wave, matching Apple's idle Siri orb),
-                    // driven upward in real time when live microphone audio arrives.
+                    // Idle listening silence (-62 dB) seamlessly lifted by live mic audio up to -4 dB.
                     let idle = -62.0 + Float(sin(t * 1.8) * 3.0)
                     return max(state.audioPowerLevel, idle)
                 case .thinking:
                     return -48.0 + Float(sin(t * 2.8) * 5.0)
                 case .responding:
-                    let speechWave = -24.0 + Float(max(0, sin(t * 5.2)) * 14.0 + sin(t * 8.1) * 4.0)
+                    let speechWave = -20.0 + Float(max(0, sin(t * 5.2)) * 14.0 + sin(t * 8.1) * 4.0)
                     return max(state.audioPowerLevel, speechWave)
                 case .unresolved:
                     return -65.0
                 }
             }()
 
-            // Pure Apple `SwiftUI._Glass.siri` + `.subvariant(...)` + `._excludingShadow(true)` + `SiriWaveOptions`
+            // Subtle organic breathing undulation while listening (modeled on CampoUIInternal's
+            // OrbUndulationView 3-phase pulse, peaking softly when voice is active).
+            let undulationX: CGFloat = personality == .attending
+                ? 1.0 + CGFloat(sin(t * 2.4)) * 0.012 + CGFloat(sin(t * 3.9 + 1.57)) * 0.008 * CGFloat(state.voiceLevel)
+                : 1.0
+            let undulationY: CGFloat = personality == .attending
+                ? 1.0 + CGFloat(sin(t * 2.4 + 2.09)) * 0.012 + CGFloat(cos(t * 3.9)) * 0.008 * CGFloat(state.voiceLevel)
+                : 1.0
+
+            let totalScaleX = state.orbScale * morphScaleX * voiceScale * undulationX
+            let totalScaleY = state.orbScale * morphScaleY * voiceScale * undulationY
+
+            // Pure Apple `SwiftUI._Glass.siri` + `.subvariant("listening")` + `._excludingShadow(true)` + `SiriWaveOptions`
             // paired with an exterior-only drop shadow fitted to Apple's live Siri orb shadow
             // (interior punched out with `.destinationOut` so live desktop refraction stays 100% clear).
             ZStack {
@@ -151,11 +168,70 @@ private struct NativeAppleSiriOrbView: View {
                         in: Circle()
                     )
             }
-            .scaleEffect(state.orbScale)
+            .scaleEffect(x: totalScaleX, y: totalScaleY)
             .opacity(state.orbOpacity)
             .frame(width: canvasSize, height: canvasSize)
         }
+        .onChange(of: state.voiceLevel) { _, newLevel in
+            let personality = SiriPersonality(rawValue: UInt8(state.personality)) ?? .attending
+            let target: CGFloat = personality == .attending
+                ? (1.0 + CGFloat(min(max(newLevel, 0), 1)) * 0.14)
+                : 1.0
+            withAnimation(.spring(duration: 0.18, bounce: 0.25)) {
+                voiceScale = target
+            }
+        }
+        .onChange(of: state.personality) { oldRaw, newRaw in
+            animatePersonalityTransition(from: oldRaw, to: newRaw)
+        }
         .preferredColorScheme(.dark)
+    }
+
+    /// Replicates CampoUIInternal's staggered X/Y spring squish when switching between
+    /// listening and thinking (`thinkingScaleSpring` ~0.35s, `thinkingScaleYDelay` ~0.06s),
+    /// complementing `DesignLibrary`'s native center-dot -> fluid-dots morph.
+    private func animatePersonalityTransition(from oldRaw: Int, to newRaw: Int) {
+        guard oldRaw != newRaw else { return }
+        transitionGeneration &+= 1
+        let gen = transitionGeneration
+
+        if newRaw == Int(SiriPersonality.thinking.rawValue) {
+            // Entering thinking: brief organic squeeze as the wave collapses into the center dot,
+            // then spring-bloom into the spinning fluid dots (slightly tighter 0.96 resting scale).
+            withAnimation(.spring(duration: 0.16, bounce: 0.15)) {
+                voiceScale = 1.0
+                morphScaleX = 0.88
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                guard transitionGeneration == gen else { return }
+                withAnimation(.spring(duration: 0.16, bounce: 0.15)) {
+                    morphScaleY = 0.88
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                guard transitionGeneration == gen else { return }
+                withAnimation(.spring(duration: 0.35, bounce: 0.35)) {
+                    morphScaleX = 0.96
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+                guard transitionGeneration == gen else { return }
+                withAnimation(.spring(duration: 0.35, bounce: 0.35)) {
+                    morphScaleY = 0.96
+                }
+            }
+        } else {
+            // Returning to listening / idle: spring back to full 1.00 scale with staggered Y settle.
+            withAnimation(.spring(duration: 0.35, bounce: 0.28)) {
+                morphScaleX = 1.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                guard transitionGeneration == gen else { return }
+                withAnimation(.spring(duration: 0.35, bounce: 0.28)) {
+                    morphScaleY = 1.0
+                }
+            }
+        }
     }
 }
 

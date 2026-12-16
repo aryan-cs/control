@@ -571,6 +571,7 @@ final class CommandPanelController: PanelPresenting {
         if !listening {
             meter.reset()
             orbState.audioPowerLevel = -62.0
+            orbState.voiceLevel = 0.0
         }
         updateOrbState()
         refreshIdleTimer()
@@ -579,9 +580,12 @@ final class CommandPanelController: PanelPresenting {
     func setVoiceLevel(_ level: Float) {
         guard model.isListening else { return }
         meter.update(level)
-        // Map normalized 0...1 mic level to the orb's dB range (-62 dB idle silence to -8 dB speech).
-        let db = min(max(-62.0 + level * 54.0, -65.0), -8.0)
-        orbState.audioPowerLevel = db
+        // Perceptually lift normal speech (0.25...0.60) so both the wave amplitude (-62...-4 dB)
+        // and the orb's spring-smoothed voice scale visibly react as you talk.
+        let clamped = min(max(level, 0), 1)
+        let boosted = pow(clamped, 0.72)
+        orbState.voiceLevel = boosted
+        orbState.audioPowerLevel = min(max(-62.0 + boosted * 58.0, -65.0), -4.0)
         updateOrbState()
         refreshIdleTimer()
     }
@@ -592,15 +596,15 @@ final class CommandPanelController: PanelPresenting {
         let listening = model.isListening
         let phase = model.phase
         let personality: Int
-        if !listening {
-            personality = 3 // unresolved (muted)
-        } else {
-            switch phase {
-            case .thinking: personality = 1
-            case .acting, .confirming: personality = 2
-            case .idle, .starting, .paused: personality = 0
-            case .error: personality = 3
-            }
+        switch phase {
+        case .thinking, .acting, .confirming:
+            // Keep smooth thinking fluid dots across the whole agent run without flickering
+            // back and forth between wave and dots on each tool step.
+            personality = 1
+        case .idle, .starting, .paused:
+            personality = listening ? 0 : 3
+        case .error:
+            personality = 3
         }
         if orbState.personality != personality { orbState.personality = personality }
         let shouldAnimate = model.isTextless && panel.isVisible && !hideInProgress
