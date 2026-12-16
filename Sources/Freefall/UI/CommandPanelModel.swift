@@ -15,6 +15,7 @@ final class CommandPanelModel: ObservableObject {
     @Published var input = ""
     @Published var phase: AgentPhase = .idle
     @Published var isListening = true
+    @Published var isTextless = false
     @Published var liveTranscript: String?
     @Published private(set) var messages: [Message] = []
     @Published var activity: String?
@@ -31,6 +32,7 @@ final class CommandPanelModel: ObservableObject {
     var onEscape: () -> Void = {}
     var onStop: () -> Void = {}
     var onToggleVoice: () -> Void = {}
+    var onToggleTextless: () -> Void = {}
     var onNewConversation: () -> Void = {}
     var onSettings: () -> Void = {}
     var onSelectModel: (String) -> Void = { _ in }

@@ -492,6 +492,8 @@ final class AppSettings: ObservableObject {
     @Published var voiceCommitPause: Double { didSet { defaults.set(voiceCommitPause, forKey: Keys.voicePause) } }
     @Published var speakReplies: Bool { didSet { defaults.set(speakReplies, forKey: Keys.speak) } }
     @Published var hotKey: HotKeyBinding { didSet { defaults.set(try? JSONEncoder().encode(hotKey), forKey: Keys.hotKey) } }
+    /// When on, hides the text input field so Freefall runs voice-only (no typed text shown).
+    @Published var textless: Bool { didSet { defaults.set(textless, forKey: Keys.textless) } }
     /// Keep drawings on screen after a task finishes (until `clear` or a new task).
     @Published var keepAnnotations: Bool { didSet { defaults.set(keepAnnotations, forKey: Keys.keepAnnotations) } }
     /// Pause the agent while the user moves the mouse or types.
@@ -534,6 +536,7 @@ final class AppSettings: ObservableObject {
         } else {
             hotKey = .default
         }
+        textless = defaults.bool(forKey: Keys.textless)
         keepAnnotations = defaults.object(forKey: Keys.keepAnnotations) as? Bool ?? false
         pauseOnUserInput = defaults.object(forKey: Keys.pauseOnInput) as? Bool ?? true
         instantCommands = defaults.object(forKey: Keys.instantCommands) as? Bool ?? true
@@ -696,6 +699,7 @@ final class AppSettings: ObservableObject {
         static let voicePause = "voiceCommitPause"
         static let speak = "speakReplies"
         static let hotKey = "hotKey"
+        static let textless = "textless"
         static let keepAnnotations = "keepAnnotations"
         static let pauseOnInput = "pauseOnUserInput"
         static let instantCommands = "instantCommands"

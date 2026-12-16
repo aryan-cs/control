@@ -56,6 +56,7 @@ final class CommandPanelController: PanelPresenting {
     init(settings: AppSettings) {
         self.settings = settings
         model = CommandPanelModel(modelID: settings.model)
+        model.isTextless = settings.textless
         panel = CommandPanelWindow(
             contentRect: NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
@@ -68,6 +69,11 @@ final class CommandPanelController: PanelPresenting {
         settings.$model
             .removeDuplicates()
             .sink { [weak self] id in self?.model.modelID = id }
+            .store(in: &subscriptions)
+
+        settings.$textless
+            .removeDuplicates()
+            .sink { [weak self] value in self?.model.isTextless = value }
             .store(in: &subscriptions)
 
         // The model menu lists the providers that are usable: rebuild it when the model, a key or a
@@ -224,6 +230,7 @@ final class CommandPanelController: PanelPresenting {
         model.onEscape = { [weak self] in self?.handleEscape() }
         model.onStop = { [weak self] in self?.delegate?.panelRequestedStop() }
         model.onToggleVoice = { [weak self] in self?.delegate?.panelToggledVoice() }
+        model.onToggleTextless = { [weak self] in self?.settings.textless.toggle() }
         model.onNewConversation = { [weak self] in self?.delegate?.panelRequestedNewConversation() }
         model.onSettings = { [weak self] in self?.delegate?.panelRequestedSettings() }
         model.onRetry = { [weak self] in

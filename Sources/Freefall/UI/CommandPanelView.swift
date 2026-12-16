@@ -73,38 +73,40 @@ private struct CommandPanelInputRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ZStack(alignment: .leading) {
-                CommandPanelTextField(
-                    text: $model.input,
-                    showsTranscript: model.input.isEmpty && model.liveTranscript?.isEmpty == false,
-                    onReturn: { model.onReturn() },
-                    onEscape: { model.onEscape() },
-                    onCreate: { model.textField = $0 }
-                )
-                if model.input.isEmpty {
-                    if let transcript = model.liveTranscript, !transcript.isEmpty {
-                        // Live speech: left-aligned in the input row, matching typed text.
-                        // User speech is right-aligned only when shown below in the conversation.
-                        Text(transcript)
-                            .font(.system(size: 17))
-                            .foregroundStyle(Color.white.opacity(0.78))
-                            .lineLimit(1)
-                            .truncationMode(.head)
-                            .allowsHitTesting(false)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        // Placeholder hint: always left-aligned.
-                        Text("Tell Freefall what to do…")
-                            .font(.system(size: 17))
-                            .foregroundStyle(Color.white.opacity(0.42))
-                            .lineLimit(1)
-                            .truncationMode(.head)
-                            .allowsHitTesting(false)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+            if !model.isTextless {
+                ZStack(alignment: .leading) {
+                    CommandPanelTextField(
+                        text: $model.input,
+                        showsTranscript: model.input.isEmpty && model.liveTranscript?.isEmpty == false,
+                        onReturn: { model.onReturn() },
+                        onEscape: { model.onEscape() },
+                        onCreate: { model.textField = $0 }
+                    )
+                    if model.input.isEmpty {
+                        if let transcript = model.liveTranscript, !transcript.isEmpty {
+                            // Live speech: left-aligned in the input row, matching typed text.
+                            // User speech is right-aligned only when shown below in the conversation.
+                            Text(transcript)
+                                .font(.system(size: 17))
+                                .foregroundStyle(Color.white.opacity(0.78))
+                                .lineLimit(1)
+                                .truncationMode(.head)
+                                .allowsHitTesting(false)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            // Placeholder hint: always left-aligned.
+                            Text("Tell Freefall what to do…")
+                                .font(.system(size: 17))
+                                .foregroundStyle(Color.white.opacity(0.42))
+                                .lineLimit(1)
+                                .truncationMode(.head)
+                                .allowsHitTesting(false)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
             CommandPanelMicButton(isListening: model.isListening, meter: meter) { model.onToggleVoice() }
             CommandPanelMenu(model: model)
         }
@@ -160,6 +162,16 @@ private struct CommandPanelMenu: View {
                 }
             }
             Divider()
+            Button {
+                model.onToggleTextless()
+            } label: {
+                HStack {
+                    Text("Textless")
+                    if model.isTextless {
+                        Image(systemName: "checkmark")
+                    }
+                }
+            }
             Button("New Conversation") { model.onNewConversation() }
             Button("Settings…") { model.onSettings() }
         } label: {
