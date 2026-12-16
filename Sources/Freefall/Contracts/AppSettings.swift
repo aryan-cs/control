@@ -494,6 +494,16 @@ final class AppSettings: ObservableObject {
     @Published var hotKey: HotKeyBinding { didSet { defaults.set(try? JSONEncoder().encode(hotKey), forKey: Keys.hotKey) } }
     /// When on, hides the text input field so Freefall runs voice-only (no typed text shown).
     @Published var textless: Bool { didSet { defaults.set(textless, forKey: Keys.textless) } }
+    /// Last dragged center point (Cocoa screen coordinates) of the textless Siri orb.
+    var textlessOrbCenter: CGPoint? {
+        didSet {
+            if let pt = textlessOrbCenter {
+                defaults.set(["x": Double(pt.x), "y": Double(pt.y)], forKey: Keys.textlessOrbCenter)
+            } else {
+                defaults.removeObject(forKey: Keys.textlessOrbCenter)
+            }
+        }
+    }
     /// Keep drawings on screen after a task finishes (until `clear` or a new task).
     @Published var keepAnnotations: Bool { didSet { defaults.set(keepAnnotations, forKey: Keys.keepAnnotations) } }
     /// Pause the agent while the user moves the mouse or types.
@@ -537,6 +547,12 @@ final class AppSettings: ObservableObject {
             hotKey = .default
         }
         textless = defaults.bool(forKey: Keys.textless)
+        if let dict = defaults.dictionary(forKey: Keys.textlessOrbCenter),
+           let x = dict["x"] as? Double, let y = dict["y"] as? Double {
+            textlessOrbCenter = CGPoint(x: x, y: y)
+        } else {
+            textlessOrbCenter = nil
+        }
         keepAnnotations = defaults.object(forKey: Keys.keepAnnotations) as? Bool ?? false
         pauseOnUserInput = defaults.object(forKey: Keys.pauseOnInput) as? Bool ?? true
         instantCommands = defaults.object(forKey: Keys.instantCommands) as? Bool ?? true
@@ -700,6 +716,7 @@ final class AppSettings: ObservableObject {
         static let speak = "speakReplies"
         static let hotKey = "hotKey"
         static let textless = "textless"
+        static let textlessOrbCenter = "textlessOrbCenter"
         static let keepAnnotations = "keepAnnotations"
         static let pauseOnInput = "pauseOnUserInput"
         static let instantCommands = "instantCommands"

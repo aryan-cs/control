@@ -15,8 +15,12 @@ final class CommandPanelController: PanelPresenting {
     private let orbState = OrbState()
     private let panel: CommandPanelWindow
     private let settings: AppSettings
+    private let snapGuides = OrbSnapGuideOverlay()
     private var subscriptions: Set<AnyCancellable> = []
     private var glassHostView: NSView?
+    private var isDraggingOrb = false
+    private var orbDragStartMouse: NSPoint = .zero
+    private var orbDragStartOrigin: NSPoint = .zero
 
     /// Content height reported by SwiftUI; the panel's top edge stays put as it changes.
     private var contentHeight: CGFloat = CommandPanelView.rowHeight
@@ -197,10 +201,15 @@ final class CommandPanelController: PanelPresenting {
         panel.onReturn = { [weak self] in self?.handleReturn() }
         panel.onUserInteraction = { [weak self] in self?.noteUserInteraction() }
         panel.onPointerDown = { [weak self] down in self?.pointerDownChanged(down) }
+        panel.onOrbRightClick = { [weak self] event in self?.presentOrbContextMenu(with: event) }
+        panel.onOrbDragEvent = { [weak self] event in self?.handleOrbDragEvent(event) ?? false }
     }
 
     private func configurePanelContent() {
         let isTextless = model.isTextless
+        panel.isTextlessMode = isTextless
+        // In textless mode, custom orb drag handles free dragging + Shift magnetic snapping.
+        panel.isMovableByWindowBackground = !isTextless
         // In textless mode the orb draws its own matched exterior shadow inside a 264x264pt
         // transparent canvas; AppKit's window shadow must be disabled or it traces a hard ring.
         panel.hasShadow = !isTextless
@@ -406,6 +415,8 @@ final class CommandPanelController: PanelPresenting {
     private func hideAnimated() {
         cancelIdleTimer()
         textlessTransitionGeneration &+= 1
+        isDraggingOrb = false
+        snapGuides.hide()
         guard panel.isVisible, !hideInProgress else { return }
         hideInProgress = true
         hideGeneration &+= 1
@@ -795,8 +806,18 @@ final class CommandPanelController: PanelPresenting {
     /// The dragged position if it is still on a screen, else top center of the screen with the mouse.
     private func initialFrame() -> NSRect {
         let size = NSSize(width: panelWidth, height: contentHeight)
-        if let topLeft = draggedTopLeft,
-           NSScreen.screens.contains(where: { $0.frame.contains(NSPoint(x: topLeft.x + 40, y: topLeft.y - 10)) }) {
+        if model.isTextless {
+            if let savedCenter = settings.textlessOrbCenter,
+               NSScreen.screens.contains(where: { $0.frame.insetBy(dx: -40, dy: -40).contains(savedCenter) }) {
+                return NSRect(
+                    x: (savedCenter.x - size.width / 2).rounded(),
+                    y: (savedCenter.y - size.height / 2).rounded(),
+                    width: size.width,
+                    height: size.height
+                )
+            }
+        } else if let topLeft = draggedTopLeft,
+                  NSScreen.screens.contains(where: { $0.frame.contains(NSPoint(x: topLeft.x + 40, y: topLeft.y - 10)) }) {
             return NSRect(x: topLeft.x, y: topLeft.y - size.height, width: size.width, height: size.height)
         }
         let mouse = NSEvent.mouseLocation
@@ -809,6 +830,111 @@ final class CommandPanelController: PanelPresenting {
             ? min(screen.frame.maxY, visible.maxY + OrbView.shadowPadding - 32)
             : (visible.maxY - Self.topInset)
         return NSRect(x: (visible.midX - size.width / 2).rounded(), y: top - size.height, width: size.width, height: size.height)
+    }
+
+    // MARK: - Textless Orb Drag, Shift-Snap & Context Menu
+
+    private func isPointInsideOrb(_ pointInWindow: NSPoint) -> Bool {
+        let dx = pointInWindow.x - panel.frame.width / 2
+        let dy = pointInWindow.y - panel.frame.height / 2
+        return hypot(dx, dy) <= (OrbView.diameter / 2 + 8)
+    }
+
+    private func handleOrbDragEvent(_ event: NSEvent) -> Bool {
+        guard model.isTextless else { return false }
+        switch event.type {
+        case .leftMouseDown:
+            guard isPointInsideOrb(event.locationInWindow) else { return false }
+            isDraggingOrb = true
+            orbDragStartMouse = NSEvent.mouseLocation
+            orbDragStartOrigin = panel.frame.origin
+            pointerDownChanged(true)
+            return true
+        case .leftMouseDragged:
+            guard isDraggingOrb else { return false }
+            updateOrbDragPosition(shiftHeld: event.modifierFlags.contains(.shift))
+            return true
+        case .flagsChanged:
+            guard isDraggingOrb else { return false }
+            updateOrbDragPosition(shiftHeld: event.modifierFlags.contains(.shift))
+            return false
+        case .leftMouseUp:
+            guard isDraggingOrb else { return false }
+            isDraggingOrb = false
+            snapGuides.hide()
+            settings.textlessOrbCenter = CGPoint(x: panel.frame.midX, y: panel.frame.midY)
+            pointerDownChanged(false)
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func updateOrbDragPosition(shiftHeld: Bool) {
+        let mouse = NSEvent.mouseLocation
+        let rawOrigin = NSPoint(
+            x: orbDragStartOrigin.x + (mouse.x - orbDragStartMouse.x),
+            y: orbDragStartOrigin.y + (mouse.y - orbDragStartMouse.y)
+        )
+        let half = panel.frame.width / 2
+        let rawCenter = CGPoint(x: rawOrigin.x + half, y: rawOrigin.y + half)
+        let screen = NSScreen.screens.first { $0.frame.contains(rawCenter) }
+            ?? panel.screen
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+
+        if shiftHeld, let screen {
+            let snap = OrbSnapCalculator.snap(
+                center: rawCenter,
+                orbRadius: OrbView.diameter / 2,
+                in: screen.visibleFrame
+            )
+            let snappedOrigin = NSPoint(
+                x: (snap.center.x - half).rounded(),
+                y: (snap.center.y - half).rounded()
+            )
+            applyFrame(NSRect(origin: snappedOrigin, size: panel.frame.size))
+            snapGuides.show(guides: snap.guides, on: screen)
+        } else {
+            snapGuides.hide()
+            applyFrame(NSRect(
+                origin: NSPoint(x: rawOrigin.x.rounded(), y: rawOrigin.y.rounded()),
+                size: panel.frame.size
+            ))
+        }
+    }
+
+    private func presentOrbContextMenu(with event: NSEvent) {
+        guard model.isTextless, isPointInsideOrb(event.locationInWindow),
+              let contentView = panel.contentView else { return }
+
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for (index, section) in model.modelSections.enumerated() {
+            if index > 0 { menu.addItem(.separator()) }
+            menu.addItem(.sectionHeader(title: section.title))
+            for choice in section.choices {
+                let item = PanelContextMenuItem(title: choice.menuTitle) { [weak self] in
+                    self?.model.onSelectModel(choice.id)
+                }
+                item.state = choice.id == model.modelID ? .on : .off
+                menu.addItem(item)
+            }
+        }
+        menu.addItem(.separator())
+        let textlessItem = PanelContextMenuItem(title: "Textless") { [weak self] in
+            self?.model.onToggleTextless()
+        }
+        textlessItem.state = model.isTextless ? .on : .off
+        menu.addItem(textlessItem)
+        menu.addItem(PanelContextMenuItem(title: "New Conversation") { [weak self] in
+            self?.model.onNewConversation()
+        })
+        menu.addItem(PanelContextMenuItem(title: "Settings…") { [weak self] in
+            self?.model.onSettings()
+        })
+
+        NSMenu.popUpContextMenu(menu, with: event, for: contentView)
     }
 
     private func applyFrame(_ frame: NSRect) {
@@ -824,10 +950,25 @@ final class CommandPanelController: PanelPresenting {
     /// Remembers user drags (ignoring our own `setFrame` calls, whether reported now or later).
     private func panelDidMove() {
         let frame = panel.frame
-        guard panel.isVisible, !isApplyingFrame, frame.origin != lastAppliedFrame.origin else { return }
+        guard panel.isVisible, !isApplyingFrame, !model.isTextless, frame.origin != lastAppliedFrame.origin else { return }
         lastAppliedFrame = frame
         draggedTopLeft = NSPoint(x: frame.minX, y: frame.maxY)
     }
+}
+
+private final class PanelContextMenuItem: NSMenuItem {
+    private let handler: () -> Void
+
+    init(title: String, handler: @escaping () -> Void) {
+        self.handler = handler
+        super.init(title: title, action: #selector(run), keyEquivalent: "")
+        target = self
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    @objc private func run() { handler() }
 }
 
 /// Buttons (Stop, Continue, Cancel…) act on the first click even while the panel isn't key,
@@ -839,10 +980,13 @@ private final class CommandPanelHostingView: NSHostingView<CommandPanelView> {
 /// Borderless, non-activating, key-capable panel. Reports an active appearance so its
 /// Liquid Glass renders like the Dock's even while another app has the keyboard.
 private final class CommandPanelWindow: UIActiveGlassPanel {
+    var isTextlessMode = false
     var onEscape: (() -> Void)?
     var onReturn: (() -> Void)?
     var onUserInteraction: (() -> Void)?
     var onPointerDown: ((Bool) -> Void)?
+    var onOrbRightClick: ((NSEvent) -> Void)?
+    var onOrbDragEvent: ((NSEvent) -> Bool)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -851,6 +995,19 @@ private final class CommandPanelWindow: UIActiveGlassPanel {
     /// instruction into it, submit it as a steer, stop the task or answer a confirmation).
     override func sendEvent(_ event: NSEvent) {
         if UISyntheticInputFilter.isSynthetic(event) { return }
+        if isTextlessMode {
+            if event.type == .rightMouseDown
+                || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)) {
+                onUserInteraction?()
+                onOrbRightClick?(event)
+                return
+            }
+            if [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .flagsChanged].contains(event.type),
+               onOrbDragEvent?(event) == true {
+                onUserInteraction?()
+                return
+            }
+        }
         switch event.type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             onPointerDown?(true)
