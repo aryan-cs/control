@@ -10,6 +10,10 @@ import Security
 /// user for permission), so read once and cache the key in memory rather than reading on every turn.
 enum KeychainStore {
     static let service = "app.freefall.mac"
+    /// Keychain access group tied to the development team, so keychain items survive
+    /// re-signing (each codesign --sign creates a new code signature hash, but the
+    /// access group stays the same across builds).
+    static let accessGroup = "U9KQ4674J4.com.aryan.freefall"
 
     /// The outcome of reading an item: its value, no item, or a failure (the user denied access, the
     /// keychain is locked, authentication failed…) that says nothing about whether an item exists.
@@ -83,6 +87,7 @@ enum KeychainStore {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
+            kSecAttrAccessGroup as String: accessGroup,
             // Local only: never an iCloud Keychain item.
             kSecAttrSynchronizable as String: false,
         ]
