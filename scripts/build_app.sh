@@ -20,6 +20,7 @@ BUILD_NUMBER="1"
 BUILD_DIR="$ROOT/build"
 APP_DIR="$BUILD_DIR/$APP_NAME.app"
 ICON_CACHE="$BUILD_DIR/cache/AppIcon.icns"
+ICON_SOURCE_DIR="$ROOT/Sources/Freefall/Resources/AppIcon.appiconset"
 INSTALL_DIR="$HOME/Applications"
 
 usage() {
@@ -59,12 +60,9 @@ fi
 # --- Icon (cached; delete build/cache to regenerate) ------------------------------------
 
 if [[ ! -f "$ICON_CACHE" ]]; then
-    echo "==> Drawing app icon"
-    icon_tmp="$(mktemp -d "${TMPDIR:-/tmp}/freefall-icon.XXXXXX")"
-    trap 'rm -rf "$icon_tmp"' EXIT
-    swift "$SCRIPT_DIR/make_icon.swift" "$icon_tmp/AppIcon.iconset"
+    echo "==> Copying app icon"
     mkdir -p "$(dirname "$ICON_CACHE")"
-    iconutil -c icns "$icon_tmp/AppIcon.iconset" -o "$ICON_CACHE"
+    iconutil -c icns "$ICON_SOURCE_DIR" -o "$ICON_CACHE"
 fi
 
 # --- Bundle ----------------------------------------------------------------------------

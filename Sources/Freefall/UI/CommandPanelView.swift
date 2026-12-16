@@ -221,9 +221,6 @@ private struct CommandPanelDetails: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 14)
-        .overlay(alignment: .top) {
-            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5).padding(.horizontal, 14)
-        }
     }
 }
 
