@@ -32,8 +32,9 @@ final class CommandPanelController: PanelPresenting {
     private var lastEscapeUptime: TimeInterval = 0
     /// Ends the click-through that lets the agent's clicks reach the app under the panel.
     private var clickThroughTask: Task<Void, Never>?
-    /// Fades the panel out and orders it out when the idle timer fires or the user switches away.
-    private var hideTask: Task<Void, Never>?
+    /// A fading panel is already hidden for shortcut-toggle purposes.
+    private var hideInProgress = false
+    private var hideGeneration: UInt64 = 0
     private var idleHideTask: Task<Void, Never>?
     /// The programmatic resign in `resignKeyFocus` must not read as "user switched away".
     private var suppressResignHideUntil: TimeInterval = 0
@@ -240,7 +241,7 @@ final class CommandPanelController: PanelPresenting {
 
     // MARK: - PanelPresenting
 
-    var isVisible: Bool { panel.isVisible }
+    var isVisible: Bool { panel.isVisible && !hideInProgress }
 
     func show() {
         cancelPendingHide()
@@ -270,9 +271,9 @@ final class CommandPanelController: PanelPresenting {
     /// Stops a fade in progress and puts the panel back at full opacity.
     /// Must run before any visibility guard: a panel mid-fade is still visible.
     private func cancelPendingHide() {
-        guard hideTask != nil else { return }
-        hideTask?.cancel()
-        hideTask = nil
+        guard hideInProgress else { return }
+        hideGeneration &+= 1
+        hideInProgress = false
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0
             panel.animator().alphaValue = 1
@@ -280,26 +281,37 @@ final class CommandPanelController: PanelPresenting {
         panel.alphaValue = 1
     }
 
-    /// Fades the panel out, then orders it out. Showing it again mid-fade cancels the fade.
+    /// Fades the panel out, then orders it out unless a later show superseded this hide.
     private func hideAnimated() {
         cancelIdleTimer()
-        guard panel.isVisible, hideTask == nil else { return }
+        guard panel.isVisible, !hideInProgress else { return }
+        hideInProgress = true
+        hideGeneration &+= 1
+        let generation = hideGeneration
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        hideTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            if !reduceMotion {
-                await NSAnimationContext.runAnimationGroup { context in
-                    context.duration = Self.hideFadeDuration
-                    context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-                    self.panel.animator().alphaValue = 0
-                }
-            }
-            guard !Task.isCancelled else { return }
-            self.panel.orderOut(nil)
-            self.delegate?.panelDidHide()
-            self.panel.alphaValue = 1
-            self.hideTask = nil
+        if reduceMotion {
+            finishHide(generation: generation)
+            return
         }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.hideFadeDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            Task { @MainActor in self?.finishHide(generation: generation) }
+        }
+    }
+
+    private func finishHide(generation: UInt64) {
+        guard generation == hideGeneration, hideInProgress else {
+            // An old fade may complete after a newer press showed the panel.
+            if !hideInProgress && panel.isVisible { panel.alphaValue = 1 }
+            return
+        }
+        hideInProgress = false
+        panel.orderOut(nil)
+        delegate?.panelDidHide()
+        panel.alphaValue = 1
     }
 
     // MARK: - On-demand dismissal
@@ -334,7 +346,9 @@ final class CommandPanelController: PanelPresenting {
 
     /// Any real use (typing, clicking, moving over the panel) restarts the countdown.
     private func noteUserInteraction() {
-        cancelPendingHide()
+        // The shortcut's key release can arrive here just after it requested a hide.
+        // Only an explicit show should reverse a hide already in progress.
+        guard !hideInProgress else { return }
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastIdleReset >= Self.idleResetThrottle else { return }
         lastIdleReset = now

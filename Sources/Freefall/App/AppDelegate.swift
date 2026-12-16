@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// press time), so releasing a quick tap leaves it open instead of toggling it back off.
     private var holdPressToggledOn = false
     /// True when the current hold session showed the panel (for recording), so a tap release
-    /// doesn't hide it. Set when entering recording, cleared on any press.
+    /// doesn't hide it. Set when entering recording, cleared on each accepted press.
     private var holdShowedPanel = false
     /// When the last accepted hold press began; a second press edge within this window is the
     /// same physical press seen twice (both monitors), not a new tap.
@@ -506,15 +506,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func holdKeyPressed() {
         let now = ProcessInfo.processInfo.systemUptime
         log.info("hold pressed: state=\(String(describing: self.holdKeyState), privacy: .public) visible=\(self.panel.isVisible, privacy: .public) key=\(self.panelIsKey, privacy: .public) showed=\(self.holdShowedPanel, privacy: .public)")
-        // Both monitors can report the same physical press (for example when the panel is the
-        // New press: this hold session hasn't showed the panel yet.
-        holdShowedPanel = false
-        // key window of an inactive app). Ignore a repeat edge right behind the accepted one.
+        // Both monitors can report the same physical press when the panel becomes key.
+        // Ignore that repeat edge without changing the current hold session.
         guard now - lastHoldPressUptime > Self.holdPressDedupeInterval else {
             log.info("hold pressed: duplicate edge ignored")
             return
         }
         lastHoldPressUptime = now
+        holdShowedPanel = false
         if holdKeyState != .none {
             // A release edge was missed somewhere (menu tracking, a click mid-hold, a focus
             // change): recover instead of ignoring every later press forever.
