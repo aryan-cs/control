@@ -24,7 +24,7 @@
           "image-name" : "Image.png",
           "name" : "Image",
           "position" : {
-            "scale" : 1.75,
+            "scale" : 0.75,
             "translation-in-points" : [0, 0]
           }
         }
