@@ -88,6 +88,7 @@ private struct CommandPanelInputRow: View {
                         .lineLimit(1)
                         .truncationMode(.head)
                         .allowsHitTesting(false)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -274,12 +275,14 @@ private struct CommandPanelMessageView: View {
                 .foregroundStyle(.primary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         case .agent:
             Text(message.text)
                 .font(.system(size: 13))
                 .foregroundStyle(.primary.opacity(0.9))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         case .error:
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
