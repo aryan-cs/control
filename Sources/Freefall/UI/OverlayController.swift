@@ -494,7 +494,7 @@ private final class OverlayScreenLayers {
         pill.borderWidth = 1
         let font = OverlayDrawing.labelFont
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
-        let label = OverlayDrawing.textLayer(text, font: font, color: OverlayDrawing.legibleTextColor(on: Brand.accent),
+        let label = OverlayDrawing.textLayer(text, font: font, color: .white,
                                              wrapped: false, scale: scale)
         label.alignmentMode = .center
         label.frame = CGRect(x: 0, y: (size.height - lineHeight) / 2, width: size.width, height: lineHeight)

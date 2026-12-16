@@ -118,10 +118,10 @@ enum OverlayDrawing {
     }
 
     /// A closed superellipse ("squircle") fitted to `rect`: exponent 2 is an ellipse,
-    /// larger exponents straighten the sides toward a rounded rectangle. 4.5 keeps softly
+    /// larger exponents straighten the sides toward a rounded rectangle. 2.42 gives Apple-style continuous curvature; 4.5 keeps softly
     /// rounded corners while staying close to the element's edges along its full length.
     /// Falls back to an ellipse for a degenerate rect.
-    private static func squirclePath(in rect: CGRect, exponent: CGFloat = 4.5) -> CGPath {
+    private static func squirclePath(in rect: CGRect, exponent: CGFloat = 2.42) -> CGPath {
         guard rect.width > 0, rect.height > 0 else { return CGPath(ellipseIn: rect, transform: nil) }
         let a = rect.width / 2
         let b = rect.height / 2
