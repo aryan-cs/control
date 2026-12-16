@@ -110,11 +110,20 @@ final class CommandPanelController: PanelPresenting {
         panel.worksWhenModal = true
         panel.appearance = NSAppearance(named: .darkAqua)
 
-        let host = CommandPanelHostingView(rootView: CommandPanelView(model: model, meter: meter))
+        let usesExternalGlass = UIGlass.isAvailable
+        let host = CommandPanelHostingView(rootView: CommandPanelView(
+            model: model, meter: meter, usesExternalGlass: usesExternalGlass))
         host.sizingOptions = []
-        host.autoresizingMask = [.width, .height]
-        host.frame = NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight)
-        panel.contentView = host
+        if usesExternalGlass {
+            // Liquid Glass backing (macOS 26+), as Speak's recorder pill: the glass host
+            // supplies the tint and rim, and the panel reports an active appearance so the
+            // glass does not flatten while the panel is not key.
+            panel.contentView = UIGlass.host(for: host, cornerRadius: CommandPanelView.cornerRadius)
+        } else {
+            host.autoresizingMask = [.width, .height]
+            host.frame = NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight)
+            panel.contentView = host
+        }
 
         panel.onEscape = { [weak self] in self?.handleEscape() }
         panel.onReturn = { [weak self] in self?.handleReturn() }
@@ -444,8 +453,9 @@ private final class CommandPanelHostingView: NSHostingView<CommandPanelView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Borderless, non-activating, key-capable panel.
-private final class CommandPanelWindow: NSPanel {
+/// Borderless, non-activating, key-capable panel. Reports an active appearance so its
+/// Liquid Glass renders like the Dock's even while another app has the keyboard.
+private final class CommandPanelWindow: UIActiveGlassPanel {
     var onEscape: (() -> Void)?
     var onReturn: (() -> Void)?
 

@@ -25,6 +25,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         super.init()
 
         window.title = "Freefall Settings"
+        // Clear so the glass window background (sidebar material blended behind the window)
+        // shows through, as in Speak's main window.
+        window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 460, height: 420)
         if autosavesFrame { window.setFrameAutosaveName("FreefallSettingsWindow") }
@@ -122,6 +125,7 @@ private struct SettingsView: View {
             .padding(.vertical, 12)
         }
         .frame(minWidth: 460, minHeight: 420)
+        .background { UIWindowGlassBackground() }
     }
 
     private var form: some View {
@@ -139,6 +143,8 @@ private struct SettingsView: View {
             permissionsSection
         }
         .formStyle(.grouped)
+        // Let the glass window background show through instead of the form's own fill.
+        .scrollContentBackground(.hidden)
         .onAppear(perform: resetProviderState)
         .onChange(of: settings.providerID) { _, _ in resetProviderState() }
     }

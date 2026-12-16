@@ -28,6 +28,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window.title = "Welcome to Freefall"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        // Clear so the glass window background shows through under the transparent title bar.
+        window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
         window.isMovableByWindowBackground = true
         window.delegate = self
@@ -157,7 +159,7 @@ private struct OnboardingView: View {
                 }
             }
             .padding(.horizontal, 4)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
+            .background(UICardBackground())
             Spacer(minLength: 20)
             footer
         }
@@ -170,6 +172,7 @@ private struct OnboardingView: View {
             Color.clear.preference(key: OnboardingHeightKey.self, value: proxy.size.height)
         })
         .onPreferenceChange(OnboardingHeightKey.self) { onHeightChange($0) }
+        .background { UIWindowGlassBackground() }
         .frame(maxHeight: .infinity, alignment: .top)
         .onAppear(perform: resetProviderState)
         .onChange(of: settings.providerID) { _, _ in resetProviderState() }

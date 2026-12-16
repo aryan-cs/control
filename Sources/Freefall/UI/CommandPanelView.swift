@@ -11,6 +11,10 @@ struct CommandPanelView: View {
 
     @ObservedObject var model: CommandPanelModel
     let meter: CommandPanelVoiceMeter
+    /// True when the panel's window supplies the Liquid Glass background (macOS 26+,
+    /// `UIGlassHostView`), so this view draws none of its own. False keeps the older
+    /// hand-drawn HUD material and gradient.
+    var usesExternalGlass = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -23,21 +27,8 @@ struct CommandPanelView: View {
             }
         }
         .frame(width: Self.width)
-        .background(
-            ZStack {
-                CommandPanelBackground(cornerRadius: Self.cornerRadius)
-                LinearGradient(colors: [Color(white: 0.11).opacity(0.82), Color(white: 0.06).opacity(0.88)],
-                               startPoint: .top, endPoint: .bottom)
-            }
-        )
+        .background(background)
         .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.08)],
-                                   startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1)
-        )
         .fixedSize(horizontal: false, vertical: true)
         // The window follows this height (a preference key never reached the window here).
         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
@@ -48,6 +39,29 @@ struct CommandPanelView: View {
         // being centered and cut off at the top.
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
+    }
+
+    /// The panel's own backing, only when the window is not supplying Liquid Glass. With the
+    /// glass host (macOS 26+) the system draws the tint and the rim, so there is no hand-drawn
+    /// edge highlight here, matching Speak's recorder pill.
+    @ViewBuilder
+    private var background: some View {
+        if usesExternalGlass {
+            Color.clear
+        } else {
+            ZStack {
+                CommandPanelBackground(cornerRadius: Self.cornerRadius)
+                LinearGradient(colors: [Color(white: 0.11).opacity(0.82), Color(white: 0.06).opacity(0.88)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.08)],
+                                       startPoint: .top, endPoint: .bottom),
+                        lineWidth: 1)
+            )
+        }
     }
 }
 
