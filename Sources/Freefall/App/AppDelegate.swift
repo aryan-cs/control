@@ -26,26 +26,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: SettingsWindowController!
     private var onboarding: OnboardingWindowController?
 
-    /// Push-to-talk state for a modifier-only shortcut (like Right Option on its own): a tap
-    /// toggles the panel, holding the key past `holdKeyDelayNanoseconds` shows the panel
-    /// and records until the key is released.
-    private enum HoldKeyState { case none, pendingTap, recording }
-    private var holdKeyState: HoldKeyState = .none
+    /// Double-tap state for a modifier-only shortcut (like Right Option on its own): two presses
+    /// within `doubleTapWindow` toggle recording on/off. A single tap still toggles the panel.
+    /// When Freefall is closed, a double-tap opens it in recording mode.
+    private enum HoldKeyState { case idle, awaitingSecondPress }
+    private var holdKeyState: HoldKeyState = .idle
     private var holdKeyTask: Task<Void, Never>?
-    /// True while the current hold is the thing recording, so releasing the key stops only
-    /// a session this hold started, never one toggled on with the mic button.
-    private var holdOwnsSpeech = false
-    /// True when the current press already toggled the panel on (it was hidden or unfocused at
-    /// press time), so releasing a quick tap leaves it open instead of toggling it back off.
-    private var holdPressToggledOn = false
-    /// True when the current hold session showed the panel (for recording), so a tap release
-    /// doesn't hide it. Set when entering recording, cleared on each accepted press.
-    private var holdShowedPanel = false
+    /// Uptime of the first press in a potential double-tap sequence.
+    private var doubleTapFirstPressTime: TimeInterval = 0
+    /// How long after the first press we wait for a second press before treating it as a single tap.
+    private static let doubleTapWindow: TimeInterval = 0.4
     /// When the last accepted hold press began; a second press edge within this window is the
     /// same physical press seen twice (both monitors), not a new tap.
     private var lastHoldPressUptime: TimeInterval = 0
+    /// Two press edges this close together are the same physical press seen by both monitors.
     private static let holdPressDedupeInterval: TimeInterval = 0.15
-    private static let holdKeyDelayNanoseconds: UInt64 = 250_000_000
 
     private var cancellables = Set<AnyCancellable>()
     private var annotationFadeTask: Task<Void, Never>?
@@ -501,11 +496,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Press edge of a modifier-only shortcut: starts the hold timer and shows the panel
-    /// immediately if it was hidden or unfocused.
+    /// Press edge of a modifier-only shortcut: either the first press of a potential double-tap
+    /// (we wait `doubleTapWindow` to see if a second press arrives), or the second press of a
+    /// double-tap, which toggles recording on/off.
     private func holdKeyPressed() {
         let now = ProcessInfo.processInfo.systemUptime
-        log.info("hold pressed: state=\(String(describing: self.holdKeyState), privacy: .public) visible=\(self.panel.isVisible, privacy: .public) key=\(self.panelIsKey, privacy: .public) showed=\(self.holdShowedPanel, privacy: .public)")
+        log.info("hold pressed: state=\(String(describing: self.holdKeyState), privacy: .public) visible=\(self.panel.isVisible, privacy: .public)")
         // Both monitors can report the same physical press when the panel becomes key.
         // Ignore that repeat edge without changing the current hold session.
         guard now - lastHoldPressUptime > Self.holdPressDedupeInterval else {
@@ -513,109 +509,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         lastHoldPressUptime = now
-        holdShowedPanel = false
-        if holdKeyState != .none {
-            // A release edge was missed somewhere (menu tracking, a click mid-hold, a focus
-            // change): recover instead of ignoring every later press forever.
-            log.error("hold pressed: recovering stale hold state \(String(describing: self.holdKeyState), privacy: .public)")
-            holdKeyTask?.cancel()
-            holdKeyTask = nil
-            if holdKeyState == .recording { stopHoldRecording() }
-            holdKeyState = .none
-            holdPressToggledOn = false
-            holdOwnsSpeech = false
-            holdShowedPanel = false
-        }
-        holdPressToggledOn = !(panel.isVisible && panelIsKey)
-        log.info("hold pressed: toggledOn=\(self.holdPressToggledOn, privacy: .public)")
-        holdKeyState = .pendingTap
-        if holdPressToggledOn { showPanel() }
         holdKeyTask?.cancel()
-        holdKeyTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: Self.holdKeyDelayNanoseconds)
-            guard let self, !Task.isCancelled, holdKeyState == .pendingTap else { return }
-            log.info("hold timer fired: entering recording")
-            holdKeyState = .recording
-            holdPressToggledOn = false
-            holdShowedPanel = true
-            showPanel()
-            startHoldRecording()
-        }
-    }
+        holdKeyTask = nil
 
-    /// Release edge of a modifier-only shortcut: end a tap with the toggle the press started
-    /// (off, if the panel was focused), or stop a push-to-talk recording this hold started
-    /// (committing what was heard, like the mic button).
-    private func holdKeyReleased() {
-        log.info("hold released: state=\(String(describing: self.holdKeyState), privacy: .public) ownsSpeech=\(self.holdOwnsSpeech, privacy: .public) listening=\(self.speech.isListening, privacy: .public)")
-        switch holdKeyState {
-        case .none:
-            // No hold in flight, but a desynced recording flag must not outlive the key.
-            if holdOwnsSpeech { stopHoldRecording() }
-            return
-        case .pendingTap:
-            holdKeyState = .none
-            holdKeyTask?.cancel()
-            holdKeyTask = nil
-            if holdPressToggledOn {
-                holdPressToggledOn = false
-            } else if holdShowedPanel {
-                // This hold session showed the panel (for recording); a tap leaves it open.
-                holdShowedPanel = false
-            } else {
-                panel.hide()
-            }
-        case .recording:
-            holdKeyState = .none
-            holdKeyTask?.cancel()
-            holdKeyTask = nil
-            holdPressToggledOn = false
-            holdShowedPanel = false
-            stopHoldRecording()
-        }
-    }
-
-    /// Starts recording for a held modifier-only shortcut. Does nothing when already listening
-    /// (mic toggled on). While the agent is busy the recording still starts: what is heard is
-    /// submitted as a steer, exactly like tapping the mic button during a task.
-    private func startHoldRecording() {
-        log.info("startHoldRecording: listening=\(self.speech.isListening, privacy: .public) busy=\(self.agent.phase.isBusy, privacy: .public)")
-        guard !speech.isListening else { return }
-        holdOwnsSpeech = true
-        // Show recording right away: speech startup takes a moment, and the listening state
-        // also keeps the idle auto-hide from dismissing the panel in the meantime.
-        panel.setListening(true)
-        speaker.stop()
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await speech.start()
-                log.info("speech start finished: listening=\(self.speech.isListening, privacy: .public) owns=\(self.holdOwnsSpeech, privacy: .public)")
-                if holdOwnsSpeech, speech.isListening {
-                    panel.setListening(true)
-                    agent.prewarm()
-                }
-                // Otherwise the key was released while starting: `stopHoldRecording` already
-                // called `speech.stop()`, which cancels this start, so nothing is listening.
-            } catch {
-                log.error("speech start failed: \(error.localizedDescription, privacy: .public)")
-                holdOwnsSpeech = false
-                panel.setListening(false)
-                panel.agentError(error.localizedDescription)
-            }
-        }
-    }
-
-    private func stopHoldRecording() {
-        log.info("stopHoldRecording: owns=\(self.holdOwnsSpeech, privacy: .public) listening=\(self.speech.isListening, privacy: .public)")
-        guard holdOwnsSpeech else { return }
-        holdOwnsSpeech = false
-        if speech.isListening {
-            speech.stopAndCommit()
+        if holdKeyState == .awaitingSecondPress, now - doubleTapFirstPressTime <= Self.doubleTapWindow {
+            // Second press arrived within the window: double-tap detected. Toggle recording.
+            holdKeyState = .idle
+            doubleTapFirstPressTime = 0
+            log.info("hold pressed: double-tap detected, toggling recording")
+            toggleRecording()
         } else {
-            speech.stop() // Cancels a start still in flight.
+            // First press of a potential double-tap. Toggle the panel right away so a single tap
+            // responds without waiting for the double-tap window to expire. If a second press
+            // arrives within `doubleTapWindow`, `toggleRecording` will show the panel again
+            // when starting recording.
+            holdKeyState = .awaitingSecondPress
+            doubleTapFirstPressTime = now
+            togglePanel()
+            holdKeyTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(Self.doubleTapWindow * 1_000_000_000))
+                guard let self, !Task.isCancelled, self.holdKeyState == .awaitingSecondPress else { return }
+                // Timer expired without a second press: the single tap was already handled above.
+                self.holdKeyState = .idle
+                self.doubleTapFirstPressTime = 0
+            }
         }
-        panel.setListening(false)
+    }
+
+    /// Release edge of a modifier-only shortcut. Recording is now toggle-based, so releasing
+    /// the key does not stop it. A single tap's panel toggle is handled when the double-tap
+    /// timer expires in `holdKeyPressed`, so there is nothing to do here.
+    private func holdKeyReleased() {
+        log.info("hold released: state=\(String(describing: self.holdKeyState), privacy: .public) listening=\(self.speech.isListening, privacy: .public)")
+        // Intentionally no-op: press edges drive all state changes; release edges are ignored.
+    }
+
+    /// Toggles recording on/off for the double-tap shortcut. When not listening, starts
+    /// speech and shows the panel (opening Freefall if it was closed). When listening,
+    /// commits what was heard and stops.
+    private func toggleRecording() {
+        if speech.isListening {
+            log.info("toggleRecording: stopping")
+            speech.stopAndCommit()
+            panel.setListening(false)
+        } else {
+            log.info("toggleRecording: starting")
+            showPanel()
+            speaker.stop()
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    try await speech.start()
+                    self.panel.setListening(true)
+                    self.agent.prewarm()
+                } catch {
+                    log.error("speech start failed: \(error.localizedDescription, privacy: .public)")
+                    self.panel.setListening(false)
+                    self.panel.agentError(error.localizedDescription)
+                }
+            }
+        }
     }
 
     // MARK: User activity
