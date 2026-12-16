@@ -84,7 +84,7 @@ private struct CommandPanelInputRow: View {
             CommandPanelMicButton(isListening: model.isListening, meter: meter) { model.onToggleVoice() }
             CommandPanelMenu(model: model)
         }
-        .padding(.leading, 14)
+        .padding(.leading, 20)
         .padding(.trailing, 12)
         .background(CommandPanelDragArea())
     }
