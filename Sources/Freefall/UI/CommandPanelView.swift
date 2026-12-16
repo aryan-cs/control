@@ -84,7 +84,7 @@ private struct CommandPanelInputRow: View {
             CommandPanelMicButton(isListening: model.isListening, meter: meter) { model.onToggleVoice() }
             CommandPanelMenu(model: model)
         }
-        .padding(.leading, 14)
+        .padding(.leading, 20)
         .padding(.trailing, 12)
         .background(CommandPanelDragArea())
     }
@@ -101,11 +101,11 @@ private struct CommandPanelMicButton: View {
         Button(action: action) {
             ZStack {
                 if isListening {
-                    Circle().fill(Color.uiAccent.opacity(0.16))
+                    Circle().fill(Color.red.opacity(0.16))
                     HStack(spacing: 2) {
                         ForEach(Self.barWeights.indices, id: \.self) { index in
                             Capsule()
-                                .fill(Color.uiAccent)
+                                .fill(Color.red)
                                 .frame(width: 2.5, height: 3 + 11 * meter.level * Self.barWeights[index])
                         }
                     }
@@ -147,8 +147,8 @@ private struct CommandPanelMenu: View {
             Button("New Conversation") { model.onNewConversation() }
             Button("Settings…") { model.onSettings() }
         } label: {
-            Image(systemName: "chevron.down")
-                .font(.system(size: 12, weight: .bold))
+            Image(systemName: "sparkle")
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.8))
         }
         .menuStyle(.borderlessButton)
