@@ -208,10 +208,6 @@ private struct CommandPanelDetails: View {
                         Text(latency)
                             .font(.system(size: 10.5, weight: .medium).monospacedDigit())
                             .foregroundStyle(.tertiary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.06)))
-                            .help("Latency of the last model turn")
                     }
                 }
             }

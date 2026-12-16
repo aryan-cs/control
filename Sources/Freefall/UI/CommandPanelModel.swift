@@ -68,10 +68,10 @@ final class CommandPanelModel: ObservableObject {
 
     var latencyText: String? {
         guard let metrics else { return nil }
-        func seconds(_ ms: Int) -> String { String(format: "%.1f s", Double(ms) / 1000) }
-        if let ms = metrics.firstActionMs { return "first action \(seconds(ms))" }
-        if let ms = metrics.firstTokenMs { return "first token \(seconds(ms))" }
-        if let ms = metrics.turnMs { return "turn \(seconds(ms))" }
+        func seconds(_ ms: Int) -> String { String(format: "%.1fs", Double(ms) / 1000) }
+        if let ms = metrics.firstActionMs { return seconds(ms) }
+        if let ms = metrics.firstTokenMs { return seconds(ms) }
+        if let ms = metrics.turnMs { return seconds(ms) }
         return nil
     }
 
