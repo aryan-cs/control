@@ -39,8 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// When the last accepted hold press began; a second press edge within this window is the
     /// same physical press seen twice (both monitors), not a new tap.
     private var lastHoldPressUptime: TimeInterval = 0
-    /// Two press edges this close together are the same physical press seen by both monitors.
-    private static let holdPressDedupeInterval: TimeInterval = 0.15
+    /// Duplicate press edges from the local and global flags monitors fire within a few
+    /// milliseconds of each other for the same physical press. A human double-tap second press
+    /// is typically well over 50ms later, so this window catches duplicates without swallowing
+    /// a real second tap.
+    private static let holdPressDedupeInterval: TimeInterval = 0.05
 
     private var cancellables = Set<AnyCancellable>()
     private var annotationFadeTask: Task<Void, Never>?
@@ -470,6 +473,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         speech.onError = { [weak self] message in
             guard let self else { return }
             self.panel.setListening(false)
+            self.overlay.setSiriOrb(false)
             self.panel.agentError(message)
         }
     }
@@ -480,6 +484,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             speech.stopAndCommit()
             panel.setListening(false)
             panel.setLiveTranscript(nil)
+            overlay.setSiriOrb(false)
         } else {
             speaker.stop()
             Task { [weak self] in
