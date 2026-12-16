@@ -169,7 +169,6 @@ struct UIProviderSetup: View {
                         Link("Get OpenCode", destination: url)
                             .foregroundStyle(Color.accentColor)
                     }
-                    Spacer(minLength: 0)
                 }
                 .font(.system(size: 11.5))
             } else if keys.keyIsFromEnvironment(for: preset.id) {
@@ -185,7 +184,7 @@ struct UIProviderSetup: View {
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .frame(height: 24)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: 200, alignment: .leading)
                             .background(Color.white.opacity(0.08))
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     } else {
@@ -193,6 +192,7 @@ struct UIProviderSetup: View {
                             .labelsHidden()
                             .multilineTextAlignment(.leading)
                             .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 300)
                             .onSubmit(saveKey)
                     }
                     if hasKey {
@@ -203,10 +203,13 @@ struct UIProviderSetup: View {
                         }
                         .buttonStyle(.plain)
                         .help("Remove saved key")
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .help("Saved in your Keychain")
+                        Button(action: {}) {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Saved in your Keychain")
                     } else {
                         Button("Save", action: saveKey)
                             .buttonStyle(.plain)
