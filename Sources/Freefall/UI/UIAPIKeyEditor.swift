@@ -342,12 +342,12 @@ struct UIProviderSetup: View {
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
                 .frame(height: 24)
+                .frame(maxWidth: .infinity)
                 .onSubmit(useCustomModel)
             Button("Use", action: useCustomModel)
                 .disabled(state.customModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 
                 .controlSize(.small)
-            Spacer(minLength: 0)
         }
         .font(.system(size: 11.5))
     }
