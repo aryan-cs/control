@@ -473,7 +473,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         speech.onError = { [weak self] message in
             guard let self else { return }
             self.panel.setListening(false)
-            self.overlay.setSiriOrb(false)
             self.panel.agentError(message)
         }
     }
@@ -484,7 +483,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             speech.stopAndCommit()
             panel.setListening(false)
             panel.setLiveTranscript(nil)
-            overlay.setSiriOrb(false)
         } else {
             speaker.stop()
             Task { [weak self] in
