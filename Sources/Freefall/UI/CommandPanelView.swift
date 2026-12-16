@@ -187,7 +187,7 @@ private struct CommandPanelDetails: View {
     @ObservedObject var model: CommandPanelModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             if let hint = model.setupHint {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "info.circle.fill").foregroundStyle(Color.uiAccent)
@@ -213,7 +213,7 @@ private struct CommandPanelDetails: View {
                 CommandPanelConfirmCard(question: question, showsKeys: model.panelIsKey, onAnswer: { model.onConfirm($0) })
             }
             if !(model.activity ?? "").isEmpty || model.latencyText != nil {
-                HStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(model.activity ?? "")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
@@ -230,7 +230,7 @@ private struct CommandPanelDetails: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.bottom, 8)
     }
 }
 
