@@ -45,8 +45,8 @@ cd "$ROOT"
 # --- Compile ---------------------------------------------------------------------------
 
 echo "==> Building $APP_NAME (release)"
-swift build -c release --product "$APP_NAME"
-BIN_DIR="$(swift build -c release --show-bin-path)"
+xcrun swift build -c release --product "$APP_NAME"
+BIN_DIR="$(xcrun swift build -c release --show-bin-path)"
 BINARY="$BIN_DIR/$APP_NAME"
 if [[ ! -x "$BINARY" ]]; then
     echo "error: built binary not found at $BINARY" >&2

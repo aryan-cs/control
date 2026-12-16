@@ -20,9 +20,9 @@ final class CommandPanelController: PanelPresenting {
 
     /// Content height reported by SwiftUI; the panel's top edge stays put as it changes.
     private var contentHeight: CGFloat = CommandPanelView.rowHeight
-    /// The width the panel should have: full width in normal mode, compact in textless mode.
+    /// The width the panel should have: full width in normal mode, 264pt canvas in textless mode.
     private var panelWidth: CGFloat {
-        model.isTextless ? Self.textlessPanelWidth : CommandPanelView.width
+        model.isTextless ? Self.textlessPanelSize : CommandPanelView.width
     }
     private var resizeScheduled = false
     /// Top-left (Cocoa) of the panel after the user dragged it; reused for this session.
@@ -48,8 +48,8 @@ final class CommandPanelController: PanelPresenting {
 
     private static let topInset: CGFloat = 10
     private static let doubleEscapeInterval: TimeInterval = 1
-    /// Panel width in textless mode: just big enough for the 102pt orb with a little padding.
-    private static let textlessPanelWidth: CGFloat = 140
+    /// Panel size in textless mode: 104pt Siri orb + 80pt transparent shadow margin on each side (264x264pt).
+    private static let textlessPanelSize: CGFloat = OrbView.canvasSize
     /// A Return this soon after the confirm card appears was already on its way: it doesn't approve.
     private static let confirmReturnDelay: TimeInterval = 0.4
     /// How long the panel stays click-through after the agent's pointer arrives under it.
@@ -64,7 +64,7 @@ final class CommandPanelController: PanelPresenting {
         self.settings = settings
         model = CommandPanelModel(modelID: settings.model)
         model.isTextless = settings.textless
-        contentHeight = model.isTextless ? Self.textlessPanelWidth : CommandPanelView.rowHeight
+        contentHeight = model.isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
         panel = CommandPanelWindow(
             contentRect: NSRect(x: 0, y: 0, width: CommandPanelView.width, height: CommandPanelView.rowHeight),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
@@ -80,8 +80,9 @@ final class CommandPanelController: PanelPresenting {
             .store(in: &subscriptions)
 
         settings.$textless
+            .dropFirst()
             .removeDuplicates()
-            .sink { [weak self] value in self?.model.isTextless = value }
+            .sink { [weak self] value in self?.textlessModeChanged(value) }
             .store(in: &subscriptions)
 
         // The model menu lists the providers that are usable: rebuild it when the model, a key or a
@@ -184,14 +185,27 @@ final class CommandPanelController: PanelPresenting {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.backgroundColor = .clear
         panel.isOpaque = false
-        panel.hasShadow = true
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.worksWhenModal = true
         panel.appearance = NSAppearance(named: .darkAqua)
 
+        configurePanelContent()
+
+        panel.onEscape = { [weak self] in self?.handleEscape() }
+        panel.onReturn = { [weak self] in self?.handleReturn() }
+        panel.onUserInteraction = { [weak self] in self?.noteUserInteraction() }
+        panel.onPointerDown = { [weak self] down in self?.pointerDownChanged(down) }
+    }
+
+    private func configurePanelContent() {
+        let isTextless = model.isTextless
+        // In textless mode the orb draws its own matched exterior shadow inside a 264x264pt
+        // transparent canvas; AppKit's window shadow must be disabled or it traces a hard ring.
+        panel.hasShadow = !isTextless
+
         // In textless mode the panel is just the orb: no Liquid Glass backing behind it.
-        let usesExternalGlass = UIGlass.isAvailable && !model.isTextless
+        let usesExternalGlass = UIGlass.isAvailable && !isTextless
         let host = CommandPanelHostingView(rootView: CommandPanelView(
             model: model, meter: meter, orbState: orbState, usesExternalGlass: usesExternalGlass))
         host.sizingOptions = []
@@ -204,18 +218,33 @@ final class CommandPanelController: PanelPresenting {
                 self.glassHostView = glassHost
                 panel.contentView = glassHost
             } else {
+                self.glassHostView = nil
                 panel.contentView = host
             }
         } else {
+            self.glassHostView = nil
             host.autoresizingMask = [.width, .height]
             host.frame = NSRect(x: 0, y: 0, width: panelWidth, height: contentHeight)
+            host.wantsLayer = true
+            host.layer?.backgroundColor = NSColor.clear.cgColor
             panel.contentView = host
         }
+    }
 
-        panel.onEscape = { [weak self] in self?.handleEscape() }
-        panel.onReturn = { [weak self] in self?.handleReturn() }
-        panel.onUserInteraction = { [weak self] in self?.noteUserInteraction() }
-        panel.onPointerDown = { [weak self] down in self?.pointerDownChanged(down) }
+    private func textlessModeChanged(_ isTextless: Bool) {
+        guard model.isTextless != isTextless else { return }
+        model.isTextless = isTextless
+        contentHeight = isTextless ? Self.textlessPanelSize : CommandPanelView.rowHeight
+        draggedTopLeft = nil
+        configurePanelContent()
+        if panel.isVisible {
+            if isTextless {
+                orbState.orbScale = 1.0
+                orbState.orbOpacity = 1.0
+            }
+            applyFrame(initialFrame())
+        }
+        updateOrbState()
     }
 
     private func observeGlassLevel() {
@@ -266,14 +295,31 @@ final class CommandPanelController: PanelPresenting {
             return
         }
         applyFrame(initialFrame())
-        let fade = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        panel.alphaValue = fade ? 0 : 1
-        panel.orderFrontRegardless()
-        if fade {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 1
+        let animate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if model.isTextless {
+            panel.alphaValue = 1
+            orbState.orbScale = animate ? 0.92 : 1.0
+            orbState.orbOpacity = animate ? 0.0 : 1.0
+            panel.orderFrontRegardless()
+            updateOrbState()
+            if animate {
+                // Matches Apple's 60 FPS Siri animate-in: 60ms pop-in + 280ms 0.92 -> 1.00 bloom.
+                withAnimation(.easeOut(duration: 0.06)) {
+                    orbState.orbOpacity = 1.0
+                }
+                withAnimation(.easeOut(duration: 0.28)) {
+                    orbState.orbScale = 1.0
+                }
+            }
+        } else {
+            panel.alphaValue = animate ? 0 : 1
+            panel.orderFrontRegardless()
+            if animate {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.12
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().alphaValue = 1
+                }
             }
         }
         noteUserInteraction()
@@ -295,6 +341,11 @@ final class CommandPanelController: PanelPresenting {
             panel.animator().alphaValue = 1
         }
         panel.alphaValue = 1
+        if model.isTextless {
+            orbState.orbOpacity = 1.0
+            orbState.orbScale = 1.0
+            updateOrbState()
+        }
     }
 
     /// Fades the panel out, then orders it out unless a later show superseded this hide.
@@ -309,12 +360,24 @@ final class CommandPanelController: PanelPresenting {
             finishHide(generation: generation)
             return
         }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.hideFadeDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            Task { @MainActor in self?.finishHide(generation: generation) }
+        if model.isTextless {
+            orbState.isVisible = false
+            // Matches Apple's 60 FPS Siri animate-out: ~65ms dissolve with 1.00 -> 0.86 shrink.
+            withAnimation(.easeIn(duration: 0.065)) {
+                orbState.orbOpacity = 0.0
+                orbState.orbScale = 0.86
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+                Task { @MainActor in self?.finishHide(generation: generation) }
+            }
+        } else {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Self.hideFadeDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().alphaValue = 0
+            } completionHandler: { [weak self] in
+                Task { @MainActor in self?.finishHide(generation: generation) }
+            }
         }
     }
 
@@ -325,6 +388,7 @@ final class CommandPanelController: PanelPresenting {
             return
         }
         hideInProgress = false
+        orbState.isVisible = false
         panel.orderOut(nil)
         delegate?.panelDidHide()
         panel.alphaValue = 1
@@ -438,7 +502,10 @@ final class CommandPanelController: PanelPresenting {
 
     func setListening(_ listening: Bool) {
         if model.isListening != listening { model.isListening = listening }
-        if !listening { meter.reset() }
+        if !listening {
+            meter.reset()
+            orbState.audioPowerLevel = -62.0
+        }
         updateOrbState()
         refreshIdleTimer()
     }
@@ -446,16 +513,15 @@ final class CommandPanelController: PanelPresenting {
     func setVoiceLevel(_ level: Float) {
         guard model.isListening else { return }
         meter.update(level)
-        // Convert 0…1 level to dB for the orb: normalizedLevel maps -50..0 dBFS to 0..1,
-        // so dB = level * 50 - 50. Clamp to the orb's valid range.
-        let db = min(max(level * 50.0 - 50.0, -65.0), -8.0)
+        // Map normalized 0...1 mic level to the orb's dB range (-62 dB idle silence to -8 dB speech).
+        let db = min(max(-62.0 + level * 54.0, -65.0), -8.0)
         orbState.audioPowerLevel = db
         updateOrbState()
         refreshIdleTimer()
     }
 
     /// Recomputes the orb personality from the current listening state and agent phase.
-    /// Only visible (animating) when Textless mode is on.
+    /// Only animating when Textless mode is on and the panel is visible.
     private func updateOrbState() {
         let listening = model.isListening
         let phase = model.phase
@@ -471,7 +537,8 @@ final class CommandPanelController: PanelPresenting {
             }
         }
         if orbState.personality != personality { orbState.personality = personality }
-        orbState.isVisible = model.isTextless
+        let shouldAnimate = model.isTextless && panel.isVisible && !hideInProgress
+        if orbState.isVisible != shouldAnimate { orbState.isVisible = shouldAnimate }
     }
 
     func setLiveTranscript(_ text: String?) {
@@ -648,6 +715,7 @@ final class CommandPanelController: PanelPresenting {
     // MARK: - Geometry
 
     private func contentHeightChanged(_ height: CGFloat) {
+        guard !model.isTextless else { return }
         let rounded = max(CommandPanelView.rowHeight, ceil(height))
         guard abs(rounded - contentHeight) > 0.5 else { return }
         contentHeight = rounded
@@ -678,8 +746,13 @@ final class CommandPanelController: PanelPresenting {
         }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens.first
-        guard let visible = screen?.visibleFrame else { return NSRect(origin: .zero, size: size) }
-        let top = visible.maxY - Self.topInset
+        guard let screen else { return NSRect(origin: .zero, size: size) }
+        let visible = screen.visibleFrame
+        // In textless mode the 264x264 canvas has 80pt of transparent shadow padding above the
+        // 104pt orb, so tuck the top padding upward toward the menu bar without exceeding screen top.
+        let top = model.isTextless
+            ? min(screen.frame.maxY, visible.maxY + OrbView.shadowPadding - 32)
+            : (visible.maxY - Self.topInset)
         return NSRect(x: (visible.midX - size.width / 2).rounded(), y: top - size.height, width: size.width, height: size.height)
     }
 
@@ -688,7 +761,9 @@ final class CommandPanelController: PanelPresenting {
         isApplyingFrame = true
         panel.setFrame(frame, display: true)
         isApplyingFrame = false
-        panel.invalidateShadow()
+        if panel.hasShadow {
+            panel.invalidateShadow()
+        }
     }
 
     /// Remembers user drags (ignoring our own `setFrame` calls, whether reported now or later).

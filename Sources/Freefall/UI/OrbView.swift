@@ -51,6 +51,9 @@ extension Glass {
     @_silgen_name("$s7SwiftUI6_GlassV10subvariantyACSSSgF")
     fileprivate func _subvariant(_ name: String?) -> Glass
 
+    @_silgen_name("$s7SwiftUI6_GlassV15excludingShadowyACSbF")
+    fileprivate func _excludingShadow(_ enabled: Bool) -> Glass
+
     static func appleSiri(
         anchor: UnitPoint = .center,
         opacity: Float = 1.0,
@@ -59,6 +62,7 @@ extension Glass {
     ) -> Glass {
         let base = _swiftui_glass_siri()
             ._forceActiveAppearance(true)
+            ._excludingShadow(true)
             ._subvariant(personality.subvariantName)
         var opts = SiriWaveOptionsRaw(
             anchorX: anchor.x,
@@ -82,8 +86,12 @@ extension Glass {
 final class OrbState: ObservableObject {
     /// Personality raw value (0=attending, 1=thinking, 2=responding, 3=unresolved).
     @Published var personality: Int = 0
-    @Published var audioPowerLevel: Float = -24.0
+    @Published var audioPowerLevel: Float = -62.0
     @Published var isVisible: Bool = false
+    /// SwiftUI animate-in (0.92 -> 1.00 over 280ms) and animate-out (1.00 -> 0.86 over 65ms).
+    @Published var orbScale: CGFloat = 1.0
+    /// SwiftUI animate-in (0 -> 1 over 60ms) and animate-out (1 -> 0 over 65ms).
+    @Published var orbOpacity: Double = 1.0
 }
 
 // MARK: - Orb View (macOS 26+)
@@ -91,8 +99,8 @@ final class OrbState: ObservableObject {
 @available(macOS 26.0, *)
 private struct NativeAppleSiriOrbView: View {
     @ObservedObject var state: OrbState
-    /// Orb diameter measured from live macOS 27 Siri orb (~102pt).
-    let diameter: CGFloat = 102
+    let diameter: CGFloat
+    let canvasSize: CGFloat
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !state.isVisible)) { context in
@@ -101,28 +109,51 @@ private struct NativeAppleSiriOrbView: View {
             let power: Float = {
                 switch personality {
                 case .attending:
-                    // Idle listening silence in dB (-62 dB -> subtle wave, matching Apple's idle Siri orb)
-                    return -62.0 + Float(sin(t * 1.8) * 3.0)
+                    // Idle listening silence in dB (-62 dB -> subtle wave, matching Apple's idle Siri orb),
+                    // driven upward in real time when live microphone audio arrives.
+                    let idle = -62.0 + Float(sin(t * 1.8) * 3.0)
+                    return max(state.audioPowerLevel, idle)
                 case .thinking:
                     return -48.0 + Float(sin(t * 2.8) * 5.0)
                 case .responding:
-                    return -24.0 + Float(max(0, sin(t * 5.2)) * 14.0 + sin(t * 8.1) * 4.0)
+                    let speechWave = -24.0 + Float(max(0, sin(t * 5.2)) * 14.0 + sin(t * 8.1) * 4.0)
+                    return max(state.audioPowerLevel, speechWave)
                 case .unresolved:
                     return -65.0
                 }
             }()
 
-            Color.clear
-                .frame(width: diameter, height: diameter)
-                .glassEffect(
-                    Glass.appleSiri(
-                        anchor: .center,
-                        opacity: 1.0,
-                        personality: personality,
-                        audioPowerLevel: power
-                    ),
-                    in: Circle()
-                )
+            // Pure Apple `SwiftUI._Glass.siri` + `.subvariant(...)` + `._excludingShadow(true)` + `SiriWaveOptions`
+            // paired with an exterior-only drop shadow fitted to Apple's live Siri orb shadow
+            // (interior punched out with `.destinationOut` so live desktop refraction stays 100% clear).
+            ZStack {
+                ZStack {
+                    Circle()
+                        .fill(Color.black)
+                        .frame(width: diameter, height: diameter)
+                        .shadow(color: .black.opacity(0.78), radius: 22, x: 0, y: 17)
+                    Circle()
+                        .fill(Color.black)
+                        .frame(width: diameter, height: diameter)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+
+                Color.clear
+                    .frame(width: diameter, height: diameter)
+                    .glassEffect(
+                        Glass.appleSiri(
+                            anchor: .center,
+                            opacity: 1.0,
+                            personality: personality,
+                            audioPowerLevel: power
+                        ),
+                        in: Circle()
+                    )
+            }
+            .scaleEffect(state.orbScale)
+            .opacity(state.orbOpacity)
+            .frame(width: canvasSize, height: canvasSize)
         }
         .preferredColorScheme(.dark)
     }
@@ -131,12 +162,20 @@ private struct NativeAppleSiriOrbView: View {
 /// The orb shown in the command panel when Textless mode is on.
 /// Falls back to a simple mic indicator on macOS < 26.
 struct OrbView: View {
+    /// Exact diameter measured from live macOS 27 Siri orb (`R = 105px` Retina -> `104pt`).
+    static let diameter: CGFloat = 104
+    /// 80pt transparent margin on every side so the exterior drop shadow (`radius: 22, y: 17`)
+    /// never clips at the panel edge.
+    static let shadowPadding: CGFloat = 80
+    /// Total transparent canvas/panel size for the textless orb (`264x264pt`).
+    static let canvasSize: CGFloat = diameter + shadowPadding * 2
+
     @ObservedObject var state: OrbState
 
     var body: some View {
         if #available(macOS 26.0, *) {
-            NativeAppleSiriOrbView(state: state)
-                .frame(width: 102, height: 102)
+            NativeAppleSiriOrbView(state: state, diameter: Self.diameter, canvasSize: Self.canvasSize)
+                .frame(width: Self.canvasSize, height: Self.canvasSize)
         } else {
             // Fallback: simple mic indicator
             let listening = state.personality == 0

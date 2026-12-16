@@ -5,9 +5,12 @@ import AppKit
 final class StatusItemController {
     private let statusItem: NSStatusItem
     private let openItem: StatusMenuItem
+    private let textlessItem: StatusMenuItem
 
     init(hotKeyName: String,
+         isTextless: Bool,
          onShowPanel: @escaping () -> Void,
+         onToggleTextless: @escaping () -> Void,
          onNewConversation: @escaping () -> Void,
          onSettings: @escaping () -> Void,
          onSetup: @escaping () -> Void,
@@ -23,9 +26,12 @@ final class StatusItemController {
         }
 
         openItem = StatusMenuItem(title: "Open Freefall", handler: onShowPanel)
+        textlessItem = StatusMenuItem(title: "Textless Mode", handler: onToggleTextless)
+        textlessItem.state = isTextless ? .on : .off
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(openItem)
+        menu.addItem(textlessItem)
         menu.addItem(StatusMenuItem(title: "New Conversation", handler: onNewConversation))
         menu.addItem(.separator())
         menu.addItem(StatusMenuItem(title: "Settings…", keyEquivalent: ",", handler: onSettings))
@@ -35,6 +41,10 @@ final class StatusItemController {
         statusItem.menu = menu
 
         updateHotKeyName(hotKeyName)
+    }
+
+    func updateTextless(_ isTextless: Bool) {
+        textlessItem.state = isTextless ? .on : .off
     }
 
     /// Shows the current global shortcut next to "Open Freefall".

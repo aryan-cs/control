@@ -169,7 +169,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = StatusItemController(
             hotKeyName: settings.hotKey.displayName,
+            isTextless: settings.textless,
             onShowPanel: { [weak self] in self?.showPanel() },
+            onToggleTextless: { [weak self] in self?.settings.textless.toggle() },
             onNewConversation: { [weak self] in self?.newConversation() },
             onSettings: { [weak self] in self?.settingsWindow.show() },
             onSetup: { [weak self] in self?.showOnboarding() },
@@ -656,6 +658,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in
                 guard let self else { return }
                 DispatchQueue.main.async { Task { await self.refreshClaudeStatus() } }
+            }
+            .store(in: &cancellables)
+
+        settings.$textless
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] value in
+                self?.statusItem?.updateTextless(value)
             }
             .store(in: &cancellables)
 
