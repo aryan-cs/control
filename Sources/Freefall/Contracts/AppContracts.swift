@@ -118,6 +118,7 @@ protocol PanelDelegate: AnyObject {
     func panelRequestedNewConversation()
     func panelRequestedSettings()
     func panelSelectedModel(_ modelID: String)
+    func panelDidHide()
 }
 
 /// The floating command bar. Also the agent loop's `AgentUI`.

@@ -1,26 +1,56 @@
+import AppKit
 import Carbon.HIToolbox
 import Foundation
+import FreefallCore
 
-/// A system-wide keyboard shortcut (Carbon `RegisterEventHotKey`).
+/// A system-wide keyboard shortcut.
 ///
-/// Hot keys work without Accessibility permission. Several instances can be alive at once;
-/// a single shared Carbon event handler routes each press to the instance that registered it.
-/// Create and release instances on the main thread (Carbon's hot-key API is not thread safe).
-/// The handler always runs on the main actor.
+/// Regular combinations use Carbon `RegisterEventHotKey`, which fires without Accessibility
+/// permission. A binding that is a single modifier key on its own (like Right Option) cannot
+/// use Carbon, so those watch `flagsChanged` events with local and global monitors instead.
+/// Global key monitoring needs Accessibility permission, which Freefall already requires for
+/// its agent work; without it a modifier-only shortcut only fires inside Freefall's windows.
+///
+/// Several instances can be alive at once; a single shared Carbon event handler routes each
+/// press to the instance that registered it. Create and release instances on the main thread
+/// (Carbon's hot-key API is not thread safe). Handlers always run on the main actor.
 final class GlobalHotKey {
     private let identifier: UInt32
     private var hotKeyRef: EventHotKeyRef?
+    private let binding: HotKeyBinding
 
-    /// Registers `preset`. Returns nil if the shortcut can't be registered, for example because
+    // Only used for modifier-only bindings. `nonisolated(unsafe)` only so `deinit` can remove
+    // the monitors; the monitors themselves are installed and removed on the main thread.
+    nonisolated(unsafe) private var globalFlagsMonitor: Any?
+    nonisolated(unsafe) private var localFlagsMonitor: Any?
+
+    /// Registers `binding`. Returns nil if the shortcut can't be registered, for example because
     /// another app holds it exclusively or this app already registered the same combination.
-    init?(preset: HotKeyPreset, handler: @escaping @MainActor () -> Void) {
+    /// `onRelease` only fires for modifier-only bindings, when that key is let go; Carbon
+    /// combinations have no release event, so it never fires for them.
+    init?(binding: HotKeyBinding, handler: @escaping @MainActor () -> Void,
+          onRelease: (@MainActor () -> Void)? = nil) {
+        self.binding = binding
+
+        if binding.isModifierOnly {
+            self.identifier = 0
+            self.globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { event in
+                Self.fireModifierOnly(binding: binding, handler: handler, onRelease: onRelease, event: event)
+            }
+            self.localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                Self.fireModifierOnly(binding: binding, handler: handler, onRelease: onRelease, event: event)
+                return event
+            }
+            return
+        }
+
         let registry = GlobalHotKeyRegistry.shared
         guard registry.installEventHandlerIfNeeded() else { return nil }
 
         let identifier = registry.add(handler)
         let hotKeyID = EventHotKeyID(signature: GlobalHotKeyRegistry.signature, id: identifier)
         var ref: EventHotKeyRef?
-        let status = RegisterEventHotKey(preset.keyCode, preset.carbonModifiers, hotKeyID,
+        let status = RegisterEventHotKey(binding.keyCode, binding.carbonModifiers, hotKeyID,
                                          GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
         guard status == noErr, let ref else {
             registry.remove(identifier)
@@ -36,10 +66,65 @@ final class GlobalHotKey {
 
     /// Releases the shortcut. Safe to call more than once.
     func unregister() {
+        if let globalFlagsMonitor {
+            NSEvent.removeMonitor(globalFlagsMonitor)
+            self.globalFlagsMonitor = nil
+        }
+        if let localFlagsMonitor {
+            NSEvent.removeMonitor(localFlagsMonitor)
+            self.localFlagsMonitor = nil
+        }
         guard let hotKeyRef else { return }
         UnregisterEventHotKey(hotKeyRef)
         self.hotKeyRef = nil
-        GlobalHotKeyRegistry.shared.remove(identifier)
+        if identifier != 0 {
+            GlobalHotKeyRegistry.shared.remove(identifier)
+        }
+    }
+
+    /// Fires a modifier-only binding on its press edge, and `onRelease` (when given) on its
+    /// release edge. `fromFlagsChangedEvent` already rejects releases (the modifier is gone
+    /// from the flags) and presses with other modifiers held, and events Freefall posts
+    /// itself never count.
+    private static func fireModifierOnly(binding: HotKeyBinding, handler: @escaping @MainActor () -> Void,
+                                         onRelease: (@MainActor () -> Void)?,
+                                         event: NSEvent) {
+        let action: (@MainActor () -> Void)?
+        if HotKeyBinding.fromFlagsChangedEvent(event) == binding {
+            action = handler
+        } else if let onRelease, isRelease(binding: binding, event: event) {
+            action = onRelease
+        } else {
+            return
+        }
+        guard let action, !isSynthetic(event) else { return }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { action() }
+        } else {
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { action() }
+            }
+        }
+    }
+
+    /// True when `event` is this modifier-only binding's key being let go: the key code matches
+    /// and its bit has cleared from the flags (other modifiers may still be held).
+    private static func isRelease(binding: HotKeyBinding, event: NSEvent) -> Bool {
+        guard binding.isModifierOnly, event.type == .flagsChanged,
+              UInt32(event.keyCode) == binding.keyCode,
+              let bit = HotKeyBinding.carbonModifier(forModifierOnlyKeyCode: binding.keyCode),
+              HotKeyBinding.carbonModifiers(from: event.modifierFlags) & bit == 0,
+              !isSynthetic(event)
+        else { return false }
+        return true
+    }
+
+    /// True only for events Freefall itself posted, identified by the stamp its input
+    /// controller puts on synthetic events (with the source pid as a backup).
+    private static func isSynthetic(_ event: NSEvent) -> Bool {
+        guard let cgEvent = event.cgEvent else { return false }
+        return cgEvent.getIntegerValueField(.eventSourceUserData) == SyntheticInput.eventTag
+            || cgEvent.getIntegerValueField(.eventSourceUnixProcessID) == Int64(getpid())
     }
 }
 

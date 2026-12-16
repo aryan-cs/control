@@ -59,9 +59,11 @@ enum OverlayDrawing {
             guard let rect = anchor else { return nil }
             // A squircle (superellipse) hugs a wide element's frame far better than
             // an oval, which bows in at the middles of long edges and leaves the
-            // corners and ends of the target outside the outline.
+            // corners and ends of the target outside the outline. Exponent 4.5 keeps
+            // softly rounded corners while staying close to the element's edges along
+            // its full length, matching Apple's highlight style.
             let squircle = rect.insetBy(dx: -8, dy: -8)
-            elements.append(.stroke(squirclePath(in: squircle), width: strokeWidth, drawOn: true))
+            elements.append(.stroke(squirclePath(in: squircle, exponent: 2.42), width: strokeWidth, drawOn: true))
             if let pillText { elements.append(.pill(pillText, frame: pillFrameBelowOrAbove(squircle, text: pillText))) }
 
         case .box:
@@ -121,6 +123,7 @@ enum OverlayDrawing {
     /// larger exponents straighten the sides toward a rounded rectangle. 2.42 gives Apple-style continuous curvature; 4.5 keeps softly
     /// rounded corners while staying close to the element's edges along its full length.
     /// Falls back to an ellipse for a degenerate rect.
+    /// The path starts at the top (θ = -π/2) so draw-on animations begin at the top center.
     private static func squirclePath(in rect: CGRect, exponent: CGFloat = 2.42) -> CGPath {
         guard rect.width > 0, rect.height > 0 else { return CGPath(ellipseIn: rect, transform: nil) }
         let a = rect.width / 2
@@ -129,7 +132,8 @@ enum OverlayDrawing {
         let steps = 128
         let path = CGMutablePath()
         for i in 0...steps {
-            let theta = CGFloat(i) / CGFloat(steps) * 2 * .pi
+            // Start at top (-π/2) and go clockwise for natural draw-on animation
+            let theta = -(.pi / 2) + CGFloat(i) / CGFloat(steps) * 2 * .pi
             let c = cos(theta)
             let t = sin(theta)
             let x = a * (c >= 0 ? 1 : -1) * pow(abs(c), power)
@@ -362,7 +366,7 @@ enum OverlayDrawing {
         pill.borderColor = NSColor.black.withAlphaComponent(0.18).cgColor
         pill.borderWidth = 0.5
         let height = lineHeight(labelFont)
-        let label = textLayer(text, font: labelFont, color: legibleTextColor(on: color), wrapped: false, scale: scale)
+        let label = textLayer(text, font: labelFont, color: .white, wrapped: false, scale: scale)
         label.frame = CGRect(x: pillPadding.width, y: (frame.height - height) / 2,
                              width: frame.width - pillPadding.width * 2, height: height)
         pill.addSublayer(label)
@@ -405,7 +409,8 @@ enum OverlayDrawing {
 
     private static func drawOnDuration(for path: CGPath) -> CFTimeInterval {
         let box = path.boundingBoxOfPath
-        return min(0.6, max(0.25, Double(box.width + box.height) / 1800))
+        // Faster, snappier draw-on: 0.15s to 0.4s based on perimeter
+        return min(0.4, max(0.15, Double(box.width + box.height) / 2400))
     }
 
     static func fadeIn(_ layer: CALayer, duration: CFTimeInterval, delay: CFTimeInterval, now: CFTimeInterval) {

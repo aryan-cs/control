@@ -91,6 +91,193 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
 // MARK: - Form
 
+
+// MARK: - Shortcut Recorder
+
+/// A view that records a custom keyboard shortcut by capturing key down events.
+private struct ShortcutRecorder: View {
+    @Binding var binding: HotKeyBinding
+    var onChange: (HotKeyBinding) -> Void = { _ in }
+    var onReset: () -> Void = {}
+
+    @State private var isRecording = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                // The recorder button: click once to start recording, click again to cancel.
+                Button(action: {
+                    if isRecording {
+                        isRecording = false
+                        errorMessage = nil
+                    } else {
+                        isRecording = true
+                    }
+                }) {
+                    HStack(spacing: 8) {
+                        if isRecording {
+                            Text("Press a key…")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .frame(minWidth: 140, alignment: .leading)
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Text(binding.displayName)
+                                .font(.system(size: 13, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.primary)
+                                .frame(minWidth: 140, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Color(nsColor: .controlBackgroundColor))
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+                                )
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                // Cancel button (visible only while recording)
+                if isRecording {
+                    Button("Cancel", action: {
+                        isRecording = false
+                        errorMessage = nil
+                    })
+                    .controlSize(.small)
+                    .keyboardShortcut(.cancelAction) // Escape
+                    .transition(.opacity.combined(with: .scale))
+                }
+
+                // Reset button
+                Button("Reset to Default", action: {
+                    isRecording = false
+                    binding = .default
+                    onChange(binding)
+                    onReset()
+                })
+                .controlSize(.small)
+                .disabled(isRecording)
+
+                if let error = errorMessage {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .transition(.opacity)
+                }
+            }
+
+            Text("Click the shortcut area, then press your desired key combination. A regular key needs at least one modifier (⌘, ⌥, ⌃, ⇧), or press a single modifier key on its own, like Right ⌥. Press Escape to cancel.")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .background(
+            ShortcutRecorderHost(isRecording: $isRecording, onKeyEvent: handleKeyEvent)
+                .frame(width: 0, height: 0)
+        )
+        .animation(.easeInOut(duration: 0.15), value: isRecording)
+        .animation(.easeInOut(duration: 0.15), value: errorMessage)
+        // Ensure recording stops if the view disappears (Settings window closed, tab changed, etc.)
+        .onDisappear {
+            if isRecording {
+                isRecording = false
+                errorMessage = nil
+            }
+        }
+    }
+
+    private func handleKeyEvent(_ event: NSEvent) {
+        guard isRecording else { return }
+
+        // Modifier keys (like Right Option alone) arrive as flags-changed, not key-down.
+        // Releases and presses with other modifiers held are ignored while recording.
+        if event.type == .flagsChanged {
+            if let newBinding = HotKeyBinding.fromFlagsChangedEvent(event) {
+                binding = newBinding
+                onChange(binding)
+                isRecording = false
+                errorMessage = nil
+            }
+            return
+        }
+
+        if event.keyCode == 53 { // Escape
+            isRecording = false
+            errorMessage = nil
+            return
+        }
+
+        if let newBinding = HotKeyBinding.fromKeyEvent(event) {
+            if let error = newBinding.validate() {
+                errorMessage = error
+                // Keep recording to let user try again
+            } else {
+                binding = newBinding
+                onChange(binding)
+                isRecording = false
+                errorMessage = nil
+            }
+        } else {
+            errorMessage = "Invalid shortcut. A regular key needs a modifier (⌘, ⌥, ⌃, ⇧), or press a single modifier key on its own, like Right ⌥."
+        }
+    }
+}
+
+/// Invisible view that captures key events with a local event monitor while recording.
+/// This is more reliable than trying to become first responder from inside a Form background.
+private struct ShortcutRecorderHost: NSViewRepresentable {
+    @Binding var isRecording: Bool
+    let onKeyEvent: (NSEvent) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        NSView()
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onKeyEvent = onKeyEvent
+        if isRecording {
+            context.coordinator.startMonitoring()
+        } else {
+            context.coordinator.stopMonitoring()
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    final class Coordinator {
+        var onKeyEvent: ((NSEvent) -> Void)?
+        var monitor: Any?
+
+        func startMonitoring() {
+            stopMonitoring()
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+                guard let self, let onKeyEvent = self.onKeyEvent else { return event }
+                onKeyEvent(event)
+                return nil
+            }
+        }
+
+        func stopMonitoring() {
+            if let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+        }
+
+        deinit {
+            stopMonitoring()
+        }
+    }
+}
+
+
+
 private struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var permissions: UIPermissionMonitor
@@ -135,9 +322,12 @@ private struct SettingsView: View {
             behaviorSection
             voiceSection
             Section("Shortcut") {
-                Picker("Open Freefall", selection: $settings.hotKey) {
-                    ForEach(HotKeyPreset.allCases) { Text($0.displayName).tag($0) }
-                }
+                ShortcutRecorder(
+                    binding: $settings.hotKey,
+                    onChange: { newBinding in
+                        settings.hotKey = newBinding
+                    }
+                )
             }
             customInstructionsSection
             permissionsSection

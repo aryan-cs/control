@@ -67,6 +67,8 @@ let streakWidth: CGFloat = 30
 
 // MARK: - Drawing
 
+// Draws an icon that works well in both light and dark mode.
+// Uses a warm amber/orange background that has good contrast in both appearances.
 func drawIcon(in context: CGContext, pixels: Int) {
     let scale = CGFloat(pixels) / 1024
     context.translateBy(x: 0, y: CGFloat(pixels))
@@ -79,25 +81,26 @@ func drawIcon(in context: CGContext, pixels: Int) {
     // Shadow offset and blur ignore the transform, so they are given in device pixels
     // (y up: a negative offset falls downward).
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: -12 * scale), blur: 28 * scale, color: color(0x000000, alpha: 0.35))
+    context.setShadow(offset: CGSize(width: 0, height: -12 * scale), blur: 28 * scale, color: color(0x000000, alpha: 0.3))
     context.addPath(tilePath)
     context.setFillColor(color(0x17191E))
     context.fillPath()
     context.restoreGState()
 
-    // Tile background: charcoal, slightly lighter at the top.
+    // Tile background: warm amber gradient that works in both light and dark mode.
+    // Light mode: appears as rich amber/orange. Dark mode: appears as warm dark amber.
     context.saveGState()
     context.addPath(tilePath)
     context.clip()
-    if let background = gradient([color(0x2C3039), color(0x121418)], locations: [0, 1]) {
+    if let background = gradient([color(0xFF8C3D), color(0xE6732A), color(0xCC5D1F)], locations: [0, 0.5, 1]) {
         context.drawLinearGradient(background, start: CGPoint(x: 512, y: tile.minY),
                                    end: CGPoint(x: 512, y: tile.maxY), options: [])
     }
-    // Faint warm glow behind the pointer.
-    if let glow = gradient([color(0xFF6B29, alpha: 0.22), color(0xFF6B29, alpha: 0)], locations: [0, 1]) {
-        let center = CGPoint(x: 505, y: 560)
+    // Subtle inner glow at top.
+    if let glow = gradient([color(0xFFB36B, alpha: 0.3), color(0xFFB36B, alpha: 0)], locations: [0, 1]) {
+        let center = CGPoint(x: 512, y: tile.minY + 150)
         context.drawRadialGradient(glow, startCenter: center, startRadius: 0,
-                                   endCenter: center, endRadius: 420, options: [])
+                                   endCenter: center, endRadius: 300, options: [])
     }
     context.restoreGState()
 
@@ -105,12 +108,12 @@ func drawIcon(in context: CGContext, pixels: Int) {
     context.saveGState()
     context.addPath(CGPath(roundedRect: tile.insetBy(dx: 2, dy: 2), cornerWidth: tileRadius - 2,
                            cornerHeight: tileRadius - 2, transform: nil))
-    context.setStrokeColor(color(0xFFFFFF, alpha: 0.08))
+    context.setStrokeColor(color(0xFFFFFF, alpha: 0.15))
     context.setLineWidth(4)
     context.strokePath()
     context.restoreGState()
 
-    // Motion streaks, fading out upward.
+    // Motion streaks, fading out upward - white/semi-transparent for contrast on amber.
     let edgeStart = pointerPoint(pointerOutline[0])
     let edgeEnd = pointerPoint(pointerOutline[6])
     for streak in streaks {
@@ -122,18 +125,18 @@ func drawIcon(in context: CGContext, pixels: Int) {
         context.saveGState()
         context.addPath(capsule)
         context.clip()
-        if let fade = gradient([color(0xFF8A3D, alpha: 0.9), color(0xFF8A3D, alpha: 0)], locations: [0, 1]) {
+        if let fade = gradient([color(0xFFFFFF, alpha: 0.6), color(0xFFFFFF, alpha: 0)], locations: [0, 1]) {
             context.drawLinearGradient(fade, start: CGPoint(x: x, y: bottom), end: CGPoint(x: x, y: top), options: [])
         }
         context.restoreGState()
     }
 
-    // Pointer: warm glow, orange gradient fill, light outline.
+    // Pointer: dark charcoal with subtle warm highlight - visible on amber in both modes.
     let pointer = pointerPath()
     context.saveGState()
-    context.setShadow(offset: .zero, blur: 46 * scale, color: color(0xFF5A1F, alpha: 0.55))
+    context.setShadow(offset: .zero, blur: 46 * scale, color: color(0x000000, alpha: 0.4))
     context.addPath(pointer)
-    context.setFillColor(color(0xFF6B29))
+    context.setFillColor(color(0x1A1D23))
     context.fillPath()
     context.restoreGState()
 
@@ -141,7 +144,7 @@ func drawIcon(in context: CGContext, pixels: Int) {
     context.addPath(pointer)
     context.clip()
     let bounds = pointer.boundingBoxOfPath
-    if let fill = gradient([color(0xFFA25A), color(0xFF6B29), color(0xF2481A)], locations: [0, 0.55, 1]) {
+    if let fill = gradient([color(0x2D3139), color(0x1A1D23), color(0x0D0F13)], locations: [0, 0.5, 1]) {
         context.drawLinearGradient(fill, start: CGPoint(x: bounds.minX, y: bounds.minY),
                                    end: CGPoint(x: bounds.maxX, y: bounds.maxY), options: [])
     }
@@ -150,8 +153,8 @@ func drawIcon(in context: CGContext, pixels: Int) {
     context.saveGState()
     context.addPath(pointer)
     context.setLineJoin(.round)
-    context.setStrokeColor(color(0xFFF4EC, alpha: 0.95))
-    context.setLineWidth(16)
+    context.setStrokeColor(color(0xFFB36B, alpha: 0.5))
+    context.setLineWidth(12)
     context.strokePath()
     context.restoreGState()
 }

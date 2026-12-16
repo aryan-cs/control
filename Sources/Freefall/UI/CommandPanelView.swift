@@ -385,13 +385,12 @@ private struct CommandPanelPressStyle: ButtonStyle {
 
 private struct CommandPanelCardButtonStyle: ButtonStyle {
     let prominent: Bool
-    private static var prominentText: Color { Color(nsColor: OverlayDrawing.legibleTextColor(on: Brand.accent)) }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
-            .foregroundStyle(prominent ? Self.prominentText : Color.primary)
+            .foregroundStyle(prominent ? Color.white : Color.primary)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(prominent ? Color.uiAccent : Color.white.opacity(0.1))

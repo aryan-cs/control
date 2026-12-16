@@ -55,6 +55,246 @@ enum HotKeyPreset: String, CaseIterable, Identifiable {
         case .commandShiftSpace: return "⇧⌘Space"
         }
     }
+}/// A customizable global keyboard shortcut, stored as a virtual key code and Carbon modifier mask.
+/// This replaces the fixed `HotKeyPreset` enum, allowing users to press any key combination.
+struct HotKeyBinding: Codable, Equatable, Hashable, Sendable {
+    /// macOS virtual key code (e.g., 49 for Space, 0 for A, 122 for F1).
+    var keyCode: UInt32
+    /// Carbon modifier mask (cmdKey 0x0100, shiftKey 0x0200, optionKey 0x0800, controlKey 0x1000).
+    var carbonModifiers: UInt32
+
+    init(keyCode: UInt32, carbonModifiers: UInt32) {
+        self.keyCode = keyCode
+        self.carbonModifiers = carbonModifiers
+    }
+
+    /// The default binding: Control-Option-Space.
+    static let `default` = HotKeyBinding(keyCode: 49, carbonModifiers: 0x1000 | 0x0800)
+
+    /// Creates a binding from a `HotKeyPreset` (for migration).
+    init(preset: HotKeyPreset) {
+        self.keyCode = preset.keyCode
+        self.carbonModifiers = preset.carbonModifiers
+    }
+
+    /// The Carbon bit for a modifier key code pressed on its own, or nil for a regular key.
+    /// Left/right are distinct codes: Command 55/54, Shift 56/60, Option 58/61, Control 59/62.
+    static func carbonModifier(forModifierOnlyKeyCode keyCode: UInt32) -> UInt32? {
+        switch keyCode {
+        case 54, 55: return 0x0100 // Command
+        case 56, 60: return 0x0200 // Shift
+        case 58, 61: return 0x0800 // Option
+        case 59, 62: return 0x1000 // Control
+        default: return nil
+        }
+    }
+
+    /// True when this binding is a single modifier key on its own, like Right Option.
+    /// Carbon hot keys cannot fire for these, so `GlobalHotKey` watches flag changes instead.
+    var isModifierOnly: Bool {
+        Self.carbonModifier(forModifierOnlyKeyCode: keyCode) == carbonModifiers
+    }
+
+    /// A human-readable display name like "⌃⌥Space", "⌘K", "⌃⇧F5".
+    var displayName: String {
+        if isModifierOnly {
+            switch keyCode {
+            case 54: return "Right \u{2318}"
+            case 55: return "Left \u{2318}"
+            case 56: return "Left \u{21E7}"
+            case 60: return "Right \u{21E7}"
+            case 58: return "Left \u{2325}"
+            case 61: return "Right \u{2325}"
+            case 59: return "Left \u{2303}"
+            case 62: return "Right \u{2303}"
+            default: break
+            }
+        }
+        var parts: [String] = []
+        if carbonModifiers & 0x1000 != 0 { parts.append("⌃") }
+        if carbonModifiers & 0x0200 != 0 { parts.append("⇧") }
+        if carbonModifiers & 0x0800 != 0 { parts.append("⌥") }
+        if carbonModifiers & 0x0100 != 0 { parts.append("⌘") }
+        parts.append(keyName)
+        return parts.joined()
+    }
+
+    /// The key name for a virtual key code (e.g., "Space", "A", "F1", "Return").
+    private var keyName: String {
+        switch keyCode {
+        case 0: return "A"
+        case 1: return "S"
+        case 2: return "D"
+        case 3: return "F"
+        case 4: return "H"
+        case 5: return "G"
+        case 6: return "Z"
+        case 7: return "X"
+        case 8: return "C"
+        case 9: return "V"
+        case 11: return "B"
+        case 12: return "Q"
+        case 13: return "W"
+        case 14: return "E"
+        case 15: return "R"
+        case 16: return "Y"
+        case 17: return "T"
+        case 18: return "1"
+        case 19: return "2"
+        case 20: return "3"
+        case 21: return "4"
+        case 22: return "6"
+        case 23: return "5"
+        case 24: return "="
+        case 25: return "9"
+        case 26: return "7"
+        case 27: return "-"
+        case 28: return "8"
+        case 29: return "0"
+        case 30: return "]"
+        case 31: return "O"
+        case 32: return "U"
+        case 33: return "["
+        case 34: return "I"
+        case 35: return "P"
+        case 36: return "Return"
+        case 37: return "L"
+        case 38: return "J"
+        case 39: return "'"
+        case 40: return "K"
+        case 41: return ";"
+        case 42: return "\\\\"
+        case 43: return ","
+        case 44: return "/"
+        case 45: return "N"
+        case 46: return "M"
+        case 47: return "."
+        case 48: return "Tab"
+        case 49: return "Space"
+        case 50: return "\u{60}"
+        case 51: return "Delete"
+        case 53: return "Esc"
+        case 54: return "Right \u{2318}"
+        case 55: return "Left \u{2318}"
+        case 56: return "Left \u{21E7}"
+        case 57: return "CapsLock"
+        case 58: return "Left \u{2325}"
+        case 59: return "Left \u{2303}"
+        case 60: return "Right \u{21E7}"
+        case 61: return "Right \u{2325}"
+        case 62: return "Right \u{2303}"
+        case 64: return "F16"
+        case 65: return "F17"
+        case 66: return "F18"
+        case 67: return "F19"
+        case 68: return "F20"
+        case 69: return "F14"
+        case 70: return "F15"
+        case 71: return "F13"
+        case 72: return "VolumeUp"
+        case 73: return "VolumeDown"
+        case 74: return "Mute"
+        case 75: return "Help"
+        case 76: return "Enter"
+        case 79: return "F17"
+        case 80: return "F18"
+        case 90: return "F20"
+        case 96: return "F5"
+        case 97: return "F6"
+        case 98: return "F7"
+        case 99: return "F3"
+        case 100: return "F8"
+        case 101: return "F9"
+        case 103: return "F11"
+        case 105: return "F13"
+        case 106: return "F16"
+        case 107: return "F14"
+        case 109: return "F10"
+        case 111: return "F12"
+        case 113: return "F15"
+        case 114: return "Help"
+        case 115: return "Home"
+        case 116: return "PageUp"
+        case 117: return "ForwardDelete"
+        case 119: return "End"
+        case 121: return "PageDown"
+        case 122: return "F1"
+        case 123: return "Left"
+        case 124: return "Right"
+        case 125: return "Down"
+        case 126: return "Up"
+        default: return "Key(\\(keyCode))"
+        }
+    }
+
+    /// Converts `NSEvent.modifierFlags` to a Carbon modifier mask.
+    /// Only includes Command, Shift, Option, Control. Ignores Function, CapsLock, etc.
+    static func carbonModifiers(from flags: NSEvent.ModifierFlags) -> UInt32 {
+        var mask: UInt32 = 0
+        if flags.contains(.command) { mask |= 0x0100 }
+        if flags.contains(.shift) { mask |= 0x0200 }
+        if flags.contains(.option) { mask |= 0x0800 }
+        if flags.contains(.control) { mask |= 0x1000 }
+        return mask
+    }
+
+    /// Creates a modifier-only binding (like Right Option alone) from a flags-changed event.
+    /// Modifier keys never produce key-down events, so the recorder and the global watcher
+    /// both listen for `flagsChanged`. Only a press counts: on release the modifier is no
+    /// longer in the flags, and pressing it while holding another modifier does not match.
+    static func fromFlagsChangedEvent(_ event: NSEvent) -> HotKeyBinding? {
+        guard event.type == .flagsChanged,
+              let bit = carbonModifier(forModifierOnlyKeyCode: UInt32(event.keyCode)),
+              carbonModifiers(from: event.modifierFlags) == bit
+        else { return nil }
+        return HotKeyBinding(keyCode: UInt32(event.keyCode), carbonModifiers: bit)
+    }
+
+    /// Creates a binding from an `NSEvent` (key down event), or nil if the event
+    /// isn't suitable for a global hotkey (e.g., no modifiers, only modifiers, Escape key).
+    static func fromKeyEvent(_ event: NSEvent) -> HotKeyBinding? {
+        let keyCode = event.keyCode
+        let modifiers = carbonModifiers(from: event.modifierFlags)
+
+        // Require at least one modifier (Command, Shift, Option, or Control)
+        guard modifiers != 0 else { return nil }
+
+        // Reject Escape as the main key (used to cancel recording)
+        guard keyCode != 53 else { return nil }
+
+        // Reject pure modifier keys (Shift, Control, Option, Command, CapsLock, Function)
+        // These have key codes that don't produce characters
+        let modifierOnlyKeyCodes: Set<UInt16> = [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 272, 273, 274, 275, 276, 277, 278, 279]
+        guard !modifierOnlyKeyCodes.contains(keyCode) else { return nil }
+
+        return HotKeyBinding(keyCode: UInt32(keyCode), carbonModifiers: modifiers)
+    }
+
+    /// Validates that this binding can be registered as a global hotkey.
+    /// Returns nil if valid, or an error message if invalid.
+    func validate() -> String? {
+        // Must have at least one modifier
+        guard carbonModifiers != 0 else { return "A global shortcut requires at least one modifier (⌘, ⌥, ⌃, or ⇧)." }
+
+        // Must not be Escape
+        guard keyCode != 53 else { return "Escape cannot be used as a global shortcut." }
+
+        // A modifier key on its own is fine, as long as it is pressed with no other modifiers.
+        if let bit = Self.carbonModifier(forModifierOnlyKeyCode: keyCode) {
+            guard carbonModifiers == bit else {
+                return "Press that modifier key on its own, with no other modifiers held."
+            }
+            return nil
+        }
+
+        // CapsLock, fn and other modifier-adjacent keys cannot be hot keys.
+        let unsupportedModifierKeyCodes: Set<UInt32> = [57, 63, 272, 273, 274, 275, 276, 277, 278, 279]
+        guard !unsupportedModifierKeyCodes.contains(keyCode) else {
+            return "Caps Lock and fn cannot be used as a shortcut."
+        }
+
+        return nil
+    }
 }
 
 /// Model choices offered in the UI. For Claude Code models `id` is passed to `claude --model`; API models
@@ -83,11 +323,11 @@ struct ModelChoice: Identifiable, Hashable {
     static func apiID(preset: ModelPreset, model: String) -> String { "\(preset.id)/\(model)" }
 
     /// A human-readable display name for an API model id (without the preset prefix).
-    /// Strips trailing "-free", splits on hyphens, capitalizes each token, and applies known brand casing.
+    /// Strips trailing "-free" (case-insensitive), splits on hyphens, capitalizes each token, and applies known brand casing.
     static func displayName(for model: String, preset: ModelPreset) -> String {
         var name = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Strip the "-free" suffix used by OpenCode free models.
-        if name.hasSuffix("-free") { name = String(name.dropLast(5)) }
+        // Strip the "-free" suffix used by OpenCode free models (case-insensitive).
+        if name.lowercased().hasSuffix("-free") { name = String(name.dropLast(5)) }
         // Split on hyphens and capitalize each token.
         let tokens = name.split(separator: "-").map { String($0) }
         // Brand names with interior capitals, and true acronyms that stay uppercase.
@@ -115,7 +355,7 @@ struct ModelChoice: Identifiable, Hashable {
         if let preset = apiPreset(for: id) {
             let model = apiModel(for: id)
             let cost = preset.backend == .openCode
-                ? (model.hasSuffix("-free") ? "free through OpenCode" : "through OpenCode")
+                ? "through OpenCode"
                 : preset.isLocal ? "runs on this Mac" : "uses your API key"
             return ModelChoice(id: id, name: shortName(model: model, preset: preset),
                                detail: "\(model.isEmpty ? "No model chosen" : model) on \(preset.title) — \(cost)")
@@ -123,14 +363,13 @@ struct ModelChoice: Identifiable, Hashable {
         return ModelChoice(id: id, name: id, detail: id)
     }
 
-    /// The text of the model's menu item: "Fastest — Claude Haiku 5.5" for Claude Code, the friendly name
+    /// The text of the model's menu item: "Claude Haiku 5.5" for Claude Code, the friendly name
     /// or the formatted display name for API models (they are listed under their provider).
     var menuTitle: String {
         if ModelChoice.apiPreset(for: id) != nil {
             return ModelChoice.friendly.contains(self) ? name : ModelChoice.displayName(for: ModelChoice.apiModel(for: id), preset: ModelChoice.apiPreset(for: id)!)
         }
-        let model = detail.components(separatedBy: " — ").first ?? detail
-        return model == name ? name : "\(name) — \(model)"
+        return detail.components(separatedBy: " — ").first ?? detail
     }
 
     /// The API provider for a model id like "minimax/DeepSeek-Flash"; nil for Claude Code models.
@@ -224,7 +463,7 @@ final class AppSettings: ObservableObject {
     /// Seconds of silence after which spoken words are sent as an instruction.
     @Published var voiceCommitPause: Double { didSet { defaults.set(voiceCommitPause, forKey: Keys.voicePause) } }
     @Published var speakReplies: Bool { didSet { defaults.set(speakReplies, forKey: Keys.speak) } }
-    @Published var hotKey: HotKeyPreset { didSet { defaults.set(hotKey.rawValue, forKey: Keys.hotKey) } }
+    @Published var hotKey: HotKeyBinding { didSet { defaults.set(try? JSONEncoder().encode(hotKey), forKey: Keys.hotKey) } }
     /// Keep drawings on screen after a task finishes (until `clear` or a new task).
     @Published var keepAnnotations: Bool { didSet { defaults.set(keepAnnotations, forKey: Keys.keepAnnotations) } }
     /// Pause the agent while the user moves the mouse or types.
@@ -252,8 +491,20 @@ final class AppSettings: ObservableObject {
         let pause = defaults.double(forKey: Keys.voicePause)
         voiceCommitPause = pause > 0 ? pause : 0.7
         speakReplies = defaults.bool(forKey: Keys.speak)
-        hotKey = HotKeyPreset(rawValue: defaults.string(forKey: Keys.hotKey) ?? "") ?? .controlOptionSpace
-        keepAnnotations = defaults.object(forKey: Keys.keepAnnotations) as? Bool ?? true
+        // Migrate from legacy HotKeyPreset (stored as raw string) to HotKeyBinding (stored as JSON)
+        if let data = defaults.data(forKey: Keys.hotKey),
+           let binding = try? JSONDecoder().decode(HotKeyBinding.self, from: data) {
+            hotKey = binding
+        } else if let presetRaw = defaults.string(forKey: Keys.hotKey),
+                  let preset = HotKeyPreset(rawValue: presetRaw) {
+            let binding = HotKeyBinding(preset: preset)
+            hotKey = binding
+            // Save as new format
+            defaults.set(try? JSONEncoder().encode(binding), forKey: Keys.hotKey)
+        } else {
+            hotKey = .default
+        }
+        keepAnnotations = defaults.object(forKey: Keys.keepAnnotations) as? Bool ?? false
         pauseOnUserInput = defaults.object(forKey: Keys.pauseOnInput) as? Bool ?? true
         instantCommands = defaults.object(forKey: Keys.instantCommands) as? Bool ?? true
         hasCompletedOnboarding = defaults.bool(forKey: Keys.onboarded)

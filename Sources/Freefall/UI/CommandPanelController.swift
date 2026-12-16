@@ -103,6 +103,18 @@ final class CommandPanelController: PanelPresenting {
                 .store(in: &subscriptions)
         }
 
+        // Any window becoming key (not just our panel) means the user switched focus.
+        // If it's not our panel, treat it as switching away (same-app window switch).
+        NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
+            .sink { [weak self] note in
+                MainActor.assumeIsolated {
+                    guard let self, let window = note.object as? NSWindow,
+                          window !== self.panel else { return }
+                    self.userSwitchedAway()
+                }
+            }
+            .store(in: &subscriptions)
+
         // Switching to another app while the panel sits idle ends it right away, like Spotlight.
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .sink { [weak self] note in
@@ -258,6 +270,7 @@ final class CommandPanelController: PanelPresenting {
             }
             guard !Task.isCancelled else { return }
             self.panel.orderOut(nil)
+            self.delegate?.panelDidHide()
             self.panel.alphaValue = 1
             self.hideTask = nil
         }
