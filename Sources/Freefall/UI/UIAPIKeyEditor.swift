@@ -177,32 +177,46 @@ struct UIProviderSetup: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
             } else {
-                LabeledContent("API key") {
-                    HStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    Text("API key")
+                        .foregroundStyle(.primary)
+                    if hasKey {
+                        Text("............")
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .frame(height: 24)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    } else {
                         SecureField("API key", text: $state.keyDraft, prompt: Text(keyPlaceholder))
                             .labelsHidden()
                             .multilineTextAlignment(.leading)
                             .textFieldStyle(.roundedBorder)
                             .onSubmit(saveKey)
-                        Button("Save", action: saveKey)
-                            .disabled(state.keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                }
-                HStack(spacing: 12) {
                     if hasKey {
-                        Label("Saved in your Keychain", systemImage: "key.fill")
-                            .foregroundStyle(.secondary)
-                        Button("Remove key") {
-                            state.saveFailed = !keys.setKey("", for: preset.id)
-                            state.clearTestResult()
+                        Button(action: removeKey) {
+                            Image(systemName: "trash")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color(nsColor: Brand.recording))
                         }
-                        .buttonStyle(.link)
-                    } else if !requiresKey {
-                        Text("Optional: only if the server asks for one.").foregroundStyle(.secondary)
-                    }
-                    if let url = preset.keyHelpURL {
-                        Link("Get a key", destination: url)
-                            .foregroundStyle(Color.accentColor)
+                        .buttonStyle(.plain)
+                        .help("Remove saved key")
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .help("Saved in your Keychain")
+                    } else {
+                        Button("Save", action: saveKey)
+                            .buttonStyle(.plain)
+                            .disabled(state.keyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .help("Save API key")
+                        if !requiresKey {
+                            Text("Optional: only if the server asks for one.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -235,6 +249,11 @@ struct UIProviderSetup: View {
         state.keyDraft = ""
         // Check the new key right away, when there is a model to try it with.
         if !currentModel.isEmpty, !settings.needsBaseURL(preset) { runTest() }
+    }
+
+    private func removeKey() {
+        state.saveFailed = !keys.setKey("", for: preset.id)
+        state.clearTestResult()
     }
 
     // MARK: Model
