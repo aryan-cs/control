@@ -403,6 +403,16 @@ private struct SettingsView: View {
             Toggle("Pause when I use the mouse or keyboard", isOn: $settings.pauseOnUserInput)
             Toggle("Run simple requests instantly (“open Safari”, “new tab”, “scroll down”)", isOn: $settings.instantCommands)
             Toggle("Keep drawings after a task", isOn: $settings.keepAnnotations)
+            LabeledContent("Textless orb scale") {
+                HStack(spacing: 10) {
+                    Slider(value: $settings.textlessOrbScale, in: 0.5...2.0, step: 0.1)
+                        .frame(maxWidth: 200)
+                    Text(String(format: "%.1fx", settings.textlessOrbScale))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+            }
         }
     }
 

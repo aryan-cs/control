@@ -217,7 +217,8 @@ final class CommandPanelController: PanelPresenting {
         // In textless mode the panel is just the orb: no Liquid Glass backing behind it.
         let usesExternalGlass = UIGlass.isAvailable && !isTextless
         let host = CommandPanelHostingView(rootView: CommandPanelView(
-            model: model, meter: meter, orbState: orbState, usesExternalGlass: usesExternalGlass))
+            model: model, meter: meter, orbState: orbState,
+            orbScale: settings.textlessOrbScale, usesExternalGlass: usesExternalGlass))
         host.sizingOptions = []
         if usesExternalGlass {
             // Liquid Glass backing (macOS 26+), as Speak's recorder pill: the glass host

@@ -504,6 +504,12 @@ final class AppSettings: ObservableObject {
             }
         }
     }
+    /// Scale multiplier for the textless Siri orb (0.5 = half size, 2.0 = double size).
+    @Published var textlessOrbScale: Double {
+        didSet {
+            defaults.set(textlessOrbScale, forKey: Keys.textlessOrbScale)
+        }
+    }
     /// Keep drawings on screen after a task finishes (until `clear` or a new task).
     @Published var keepAnnotations: Bool { didSet { defaults.set(keepAnnotations, forKey: Keys.keepAnnotations) } }
     /// Pause the agent while the user moves the mouse or types.
@@ -553,6 +559,8 @@ final class AppSettings: ObservableObject {
         } else {
             textlessOrbCenter = nil
         }
+        let savedScale = defaults.double(forKey: Keys.textlessOrbScale)
+        textlessOrbScale = savedScale > 0 ? savedScale : 1.0
         keepAnnotations = defaults.object(forKey: Keys.keepAnnotations) as? Bool ?? false
         pauseOnUserInput = defaults.object(forKey: Keys.pauseOnInput) as? Bool ?? true
         instantCommands = defaults.object(forKey: Keys.instantCommands) as? Bool ?? true
@@ -717,6 +725,7 @@ final class AppSettings: ObservableObject {
         static let hotKey = "hotKey"
         static let textless = "textless"
         static let textlessOrbCenter = "textlessOrbCenter"
+        static let textlessOrbScale = "textlessOrbScale"
         static let keepAnnotations = "keepAnnotations"
         static let pauseOnInput = "pauseOnUserInput"
         static let instantCommands = "instantCommands"

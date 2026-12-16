@@ -93,7 +93,9 @@ struct UIProviderSetup: View {
     /// Local servers take no key, unless their base URL is off the local network (then the server needs
     /// one, so there must be somewhere to enter it) or one is saved (so it can be removed). Every other
     /// provider gets the field (optional for custom OpenAI-compatible ones on the local network).
-    private var showsKeyField: Bool { !preset.isLocal || requiresKey || hasKey }
+    /// A preset that declares `needsAPIKey` (LiteLLM/my-router, OpenAI-compatible gateways behind auth)
+    /// always gets the field, even when local.
+    private var showsKeyField: Bool { preset.needsAPIKey || !preset.isLocal || requiresKey || hasKey }
 
     var body: some View {
         Group {

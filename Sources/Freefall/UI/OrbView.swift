@@ -99,6 +99,7 @@ private struct NativeAppleSiriOrbView: View {
     @ObservedObject var state: OrbState
     let diameter: CGFloat
     let canvasSize: CGFloat
+    let scale: CGFloat
 
     /// Staggered X/Y spring scale matching CampoUIInternal's `thinkingScaleX`, `thinkingScaleY`,
     /// `thinkingScaleSpring` (0.35s), and `thinkingScaleYDelay` (0.06s) on listening <-> thinking transitions.
@@ -168,7 +169,7 @@ private struct NativeAppleSiriOrbView: View {
                         in: Circle()
                     )
             }
-            .scaleEffect(x: totalScaleX, y: totalScaleY)
+            .scaleEffect(x: totalScaleX * scale, y: totalScaleY * scale)
             .opacity(state.orbOpacity)
             .frame(width: canvasSize, height: canvasSize)
         }
@@ -247,10 +248,12 @@ struct OrbView: View {
     static let canvasSize: CGFloat = diameter + shadowPadding * 2
 
     @ObservedObject var state: OrbState
+    /// User-chosen scale multiplier for the textless orb (default 1.0).
+    let scale: CGFloat
 
     var body: some View {
         if #available(macOS 26.0, *) {
-            NativeAppleSiriOrbView(state: state, diameter: Self.diameter, canvasSize: Self.canvasSize)
+            NativeAppleSiriOrbView(state: state, diameter: Self.diameter, canvasSize: Self.canvasSize, scale: scale)
                 .frame(width: Self.canvasSize, height: Self.canvasSize)
         } else {
             // Fallback: simple mic indicator

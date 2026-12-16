@@ -12,6 +12,8 @@ struct CommandPanelView: View {
     @ObservedObject var model: CommandPanelModel
     let meter: CommandPanelVoiceMeter
     let orbState: OrbState
+    /// User-chosen scale multiplier for the textless orb (default 1.0).
+    let orbScale: CGFloat
     /// True when the panel's window supplies the Liquid Glass background (macOS 26+,
     /// `UIGlassHostView`), so this view draws none of its own. False keeps the older
     /// hand-drawn HUD material and gradient.
@@ -21,7 +23,7 @@ struct CommandPanelView: View {
     var body: some View {
         if model.isTextless {
             // Textless mode: only the orb, no panel chrome, no background, no buttons.
-            OrbView(state: orbState)
+            OrbView(state: orbState, scale: orbScale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .environment(\.colorScheme, .dark)
         } else {
