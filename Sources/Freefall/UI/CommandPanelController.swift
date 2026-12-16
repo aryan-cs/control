@@ -90,6 +90,17 @@ final class CommandPanelController: PanelPresenting {
             .sink { [weak self] value in self?.textlessModeChanged(value) }
             .store(in: &subscriptions)
 
+        // When the user changes the textless orb scale slider, re-render the panel so the
+        // orb resizes immediately. Only matters in textless mode; in bar mode the orb isn't shown.
+        settings.$textlessOrbScale
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                guard let self, self.model.isTextless else { return }
+                self.configurePanelContent()
+            }
+            .store(in: &subscriptions)
+
         // The model menu lists the providers that are usable: rebuild it when the model, a key or a
         // base URL changes. @Published fires before the value is stored, so read it on the next tick.
         model.modelSections = settings.modelMenuSections(keys: APIKeyStore.shared)
