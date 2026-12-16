@@ -57,9 +57,12 @@ enum OverlayDrawing {
         switch annotation.kind {
         case .circle:
             guard let rect = anchor else { return nil }
-            let oval = rect.insetBy(dx: -8, dy: -8)
-            elements.append(.stroke(CGPath(ellipseIn: oval, transform: nil), width: strokeWidth, drawOn: true))
-            if let pillText { elements.append(.pill(pillText, frame: pillFrameBelowOrAbove(oval, text: pillText))) }
+            // A squircle (superellipse) hugs a wide element's frame far better than
+            // an oval, which bows in at the middles of long edges and leaves the
+            // corners and ends of the target outside the outline.
+            let squircle = rect.insetBy(dx: -8, dy: -8)
+            elements.append(.stroke(squirclePath(in: squircle), width: strokeWidth, drawOn: true))
+            if let pillText { elements.append(.pill(pillText, frame: pillFrameBelowOrAbove(squircle, text: pillText))) }
 
         case .box:
             guard let rect = anchor else { return nil }
@@ -87,9 +90,9 @@ enum OverlayDrawing {
         case .path:
             let points = annotation.points
             guard points.count >= 2 else {
-                // A single point degrades to a small circle so the drawing is still visible.
+                // A single point degrades to a small squircle so the drawing is still visible.
                 guard let rect = anchor else { return nil }
-                elements.append(.stroke(CGPath(ellipseIn: rect.insetBy(dx: -4, dy: -4), transform: nil),
+                elements.append(.stroke(squirclePath(in: rect.insetBy(dx: -4, dy: -4)),
                                         width: strokeWidth, drawOn: true))
                 break
             }
@@ -112,6 +115,30 @@ enum OverlayDrawing {
         }
         guard !bounds.isNull else { return nil }
         return OverlayAnnotationPlan(elements: elements, color: color, bounds: bounds)
+    }
+
+    /// A closed superellipse ("squircle") fitted to `rect`: exponent 2 is an ellipse,
+    /// larger exponents straighten the sides toward a rounded rectangle. 4.5 keeps softly
+    /// rounded corners while staying close to the element's edges along its full length.
+    /// Falls back to an ellipse for a degenerate rect.
+    private static func squirclePath(in rect: CGRect, exponent: CGFloat = 4.5) -> CGPath {
+        guard rect.width > 0, rect.height > 0 else { return CGPath(ellipseIn: rect, transform: nil) }
+        let a = rect.width / 2
+        let b = rect.height / 2
+        let power: CGFloat = 2 / exponent
+        let steps = 128
+        let path = CGMutablePath()
+        for i in 0...steps {
+            let theta = CGFloat(i) / CGFloat(steps) * 2 * .pi
+            let c = cos(theta)
+            let t = sin(theta)
+            let x = a * (c >= 0 ? 1 : -1) * pow(abs(c), power)
+            let y = b * (t >= 0 ? 1 : -1) * pow(abs(t), power)
+            let point = CGPoint(x: rect.midX + x, y: rect.midY + y)
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
     }
 
     /// An arrow approaching the rect's center from the first direction with room on screen;

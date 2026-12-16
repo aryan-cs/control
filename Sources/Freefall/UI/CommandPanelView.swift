@@ -465,7 +465,7 @@ private struct CommandPanelPressStyle: ButtonStyle {
 
 private struct CommandPanelCardButtonStyle: ButtonStyle {
     let prominent: Bool
-    private static let prominentText = Color(nsColor: OverlayDrawing.legibleTextColor(on: Brand.accent))
+    private static var prominentText: Color { Color(nsColor: OverlayDrawing.legibleTextColor(on: Brand.accent)) }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

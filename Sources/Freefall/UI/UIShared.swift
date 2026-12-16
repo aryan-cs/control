@@ -7,8 +7,9 @@ import FreefallCore
 // of other components in the module.
 
 extension Color {
-    /// Freefall's accent, for the few places it is used.
-    static let uiAccent = Color(nsColor: Brand.accent)
+    /// Freefall's accent (the system accent color), for the few places it is used.
+    /// Computed so views pick up an Appearance change made while the app is running.
+    static var uiAccent: Color { Color(nsColor: Brand.accent) }
 }
 
 // MARK: - Editing shortcuts

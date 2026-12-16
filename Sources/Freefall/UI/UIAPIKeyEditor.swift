@@ -279,7 +279,7 @@ struct UIProviderSetup: View {
         if let error = state.listError {
             Text(error)
                 .font(.system(size: 11))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.uiAccent)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         } else if !state.fetchedModels.isEmpty {

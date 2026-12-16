@@ -216,7 +216,13 @@ protocol PermissionsProviding: AnyObject {
 
 enum Brand {
     static let name = "Freefall"
-    /// Warm accent used for the agent cursor, drawings and the working glow.
-    static let accent = NSColor(srgbRed: 1.0, green: 0.42, blue: 0.16, alpha: 1.0)
-    static let accentSoft = NSColor(srgbRed: 1.0, green: 0.42, blue: 0.16, alpha: 0.18)
+    /// The Mac's system accent color (Settings > Appearance), used for the agent
+    /// cursor, drawings, and the working glow. Resolved on each access so a change
+    /// in Appearance is picked up by newly drawn layers without an app restart.
+    /// `controlAccentColor` resolves the Multicolor setting to the current default.
+    static var accent: NSColor { NSColor.controlAccentColor }
+    static var accentSoft: NSColor { accent.withAlphaComponent(0.18) }
+    /// Red used for the recording (listening) indicator.
+    static let recording = NSColor(srgbRed: 1.0, green: 0.24, blue: 0.20, alpha: 1.0)
+    static let recordingSoft = NSColor(srgbRed: 1.0, green: 0.24, blue: 0.20, alpha: 0.16)
 }
