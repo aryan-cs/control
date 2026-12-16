@@ -19,7 +19,8 @@ BUILD_NUMBER="1"
 
 BUILD_DIR="$ROOT/build"
 APP_DIR="$BUILD_DIR/$APP_NAME.app"
-ICON_CACHE="$BUILD_DIR/cache/AppIcon.icns"
+ICON_SOURCE="$ROOT/AppIcon.icon"
+MENU_BAR_ICON="$ROOT/Assets/MenuBarIcon.png"
 INSTALL_DIR="$HOME/Applications"
 
 usage() {
@@ -36,7 +37,7 @@ for arg in "$@"; do
     esac
 done
 
-for tool in swift codesign iconutil plutil security; do
+for tool in swift codesign xcrun plutil security; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "error: '$tool' not found. Install the Xcode command line tools: xcode-select --install" >&2
         exit 1
@@ -56,24 +57,19 @@ if [[ ! -x "$BINARY" ]]; then
     exit 1
 fi
 
-# --- Icon (cached; delete build/cache to regenerate) ------------------------------------
-
-if [[ ! -f "$ICON_CACHE" ]]; then
-    echo "==> Drawing app icon"
-    icon_tmp="$(mktemp -d "${TMPDIR:-/tmp}/freefall-icon.XXXXXX")"
-    trap 'rm -rf "$icon_tmp"' EXIT
-    swift "$SCRIPT_DIR/make_icon.swift" "$icon_tmp/AppIcon.iconset"
-    mkdir -p "$(dirname "$ICON_CACHE")"
-    iconutil -c icns "$icon_tmp/AppIcon.iconset" -o "$ICON_CACHE"
-fi
-
 # --- Bundle ----------------------------------------------------------------------------
 
 echo "==> Assembling $APP_DIR"
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BINARY" "$APP_DIR/Contents/MacOS/$APP_NAME"
-cp "$ICON_CACHE" "$APP_DIR/Contents/Resources/AppIcon.icns"
+echo "==> Compiling light and dark app icon"
+xcrun actool --compile "$APP_DIR/Contents/Resources" \
+    --platform macosx --target-device mac --minimum-deployment-target 14.0 \
+    --app-icon AppIcon \
+    --output-partial-info-plist "$BUILD_DIR/AppIcon-info.plist" \
+    "$ICON_SOURCE" > "$BUILD_DIR/AppIcon-actool-result.plist"
+cp "$MENU_BAR_ICON" "$APP_DIR/Contents/Resources/MenuBarIcon.png"
 # Copy cursor resource
 if [[ -f "$BUILD_DIR/cache/cursors/cursor-white.png" ]]; then
     cp "$BUILD_DIR/cache/cursors/cursor-white.png" "$APP_DIR/Contents/Resources/cursor-white.png"
@@ -100,6 +96,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key>
     <string>$BUILD_NUMBER</string>
     <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIconName</key>
     <string>AppIcon</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>

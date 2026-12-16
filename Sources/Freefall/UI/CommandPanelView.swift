@@ -131,32 +131,34 @@ private struct CommandPanelMenu: View {
 
     var body: some View {
         Menu {
-            let selection = Binding(get: { model.modelID }, set: { model.onSelectModel($0) })
             ForEach(model.modelSections) { section in
                 Section(section.title) {
-                    Picker(section.title, selection: selection) {
-                        ForEach(section.choices) { choice in
-                            Text(choice.menuTitle).tag(choice.id)
+                    ForEach(section.choices) { choice in
+                        Button(choice.id == model.modelID ? choice.menuTitle + " \u{2713}" : choice.menuTitle) {
+                            model.onSelectModel(choice.id)
                         }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
                 }
             }
             Divider()
             Button("New Conversation") { model.onNewConversation() }
             Button("Settings…") { model.onSettings() }
         } label: {
-            Image(systemName: "chevron.down")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Color.white.opacity(0.8))
+            Color.clear
+                .frame(width: 30, height: 30)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .frame(width: 30, height: 30)
         .background(Circle().fill(Color.white.opacity(0.08)))
-        .overlay(Circle().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
+        .overlay {
+            Image(systemName: "sparkle")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.75))
+                .allowsHitTesting(false)
+        }
         .help(ModelChoice.named(model.modelID).detail)
+        .accessibilityLabel("Model: \(ModelChoice.named(model.modelID).name)")
     }
 }
 

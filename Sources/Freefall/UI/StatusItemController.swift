@@ -14,7 +14,9 @@ final class StatusItemController {
          onQuit: @escaping () -> Void) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "cursorarrow.rays", accessibilityDescription: "Freefall")
+            let image = Bundle.main.path(forResource: "MenuBarIcon", ofType: "png")
+                .flatMap(NSImage.init(contentsOfFile:))
+            image?.size = NSSize(width: 18, height: 18)
             image?.isTemplate = true
             button.image = image
             button.toolTip = "Freefall"
