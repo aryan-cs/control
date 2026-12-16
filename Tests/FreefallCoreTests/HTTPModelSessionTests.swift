@@ -508,7 +508,7 @@ final class HTTPModelConfigAndHistoryTests: XCTestCase {
         XCTAssertFalse(ModelPreset.ollama.needsAPIKey)
         XCTAssertEqual(ModelPreset.ollama.defaultModel, "qwen3.6:27b-q4_K_M")
         XCTAssertEqual(ModelPreset.custom.title, "Other Anthropic-compatible API")
-        XCTAssertEqual(ModelPreset.all.map(\.id), ["opencode", "minimax", "deepseek", "kimi", "openrouter", "openai", "gemini", "groq",
+        XCTAssertEqual(ModelPreset.all.map(\.id), ["opencode", "litellm", "minimax", "deepseek", "kimi", "openrouter", "openai", "gemini", "groq",
                                                    "anthropic", "ollama", "lmstudio", "custom", "custom-openai"])
         XCTAssertEqual(ModelPreset.preset(for: URL(string: "https://api.minimax.io/anthropic/")!, backend: .anthropicAPI), .minimax)
         XCTAssertEqual(ModelPreset.preset(for: URL(string: "https://gateway.example.org")!, backend: .anthropicAPI), .custom)

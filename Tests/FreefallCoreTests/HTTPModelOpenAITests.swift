@@ -66,6 +66,7 @@ final class HTTPModelOpenAIConfigTests: XCTestCase {
             "anthropic": ("https://api.anthropic.com/v1/messages", true, false),
             "ollama": ("http://localhost:11434/api/chat", false, false),
             "lmstudio": ("http://localhost:1234/v1/chat/completions", false, true),
+            "litellm": ("http://127.0.0.1:4000/v1/chat/completions", false, true),
             "custom": ("https://api.example.com/anthropic/v1/messages", true, true),
             "custom-openai": ("https://api.example.com/v1/chat/completions", false, true),
         ]
@@ -259,6 +260,7 @@ final class HTTPModelOpenAIConfigTests: XCTestCase {
         XCTAssertEqual(preset("https://generativelanguage.googleapis.com/v1beta/openai", .openAI), "gemini")
         XCTAssertEqual(preset("http://localhost:1234/v1", .openAI), "lmstudio")
         XCTAssertEqual(preset("http://127.0.0.1:1234", .openAI), "lmstudio")
+        XCTAssertEqual(preset("http://127.0.0.1:4000/v1", .openAI), "litellm")
         XCTAssertEqual(preset("http://localhost:8000/v1", .openAI), "custom-openai")
         XCTAssertEqual(preset("https://api.together.xyz/v1", .openAI), "custom-openai")
         XCTAssertEqual(preset("https://api.deepseek.com/anthropic", .anthropicAPI), "deepseek")
@@ -270,8 +272,8 @@ final class HTTPModelOpenAIConfigTests: XCTestCase {
     }
 
     func testPresetFlags() {
-        XCTAssertEqual(ModelPreset.all.filter(\.allowsCustomBaseURL).map(\.id), ["ollama", "lmstudio", "custom", "custom-openai"])
-        XCTAssertEqual(ModelPreset.all.filter(\.isLocal).map(\.id), ["ollama", "lmstudio"])
+        XCTAssertEqual(ModelPreset.all.filter(\.allowsCustomBaseURL).map(\.id), ["litellm", "ollama", "lmstudio", "custom", "custom-openai"])
+        XCTAssertEqual(ModelPreset.all.filter(\.isLocal).map(\.id), ["litellm", "ollama", "lmstudio"])
         XCTAssertEqual(ModelPreset.all.filter { !$0.needsAPIKey }.map(\.id), ["opencode", "ollama", "lmstudio", "custom-openai"])
         XCTAssertEqual(ModelPreset.openai.reasoningEffort, "low")
         XCTAssertEqual(ModelPreset.groq.reasoningEffort, "low")

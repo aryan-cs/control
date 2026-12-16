@@ -472,8 +472,19 @@ public struct ModelPreset: Sendable, Equatable, Identifiable {
         textOnlyModels: ["deepseek-v4.1-flash-free", "hy4-flash-free"],
         setupNote: "Install OpenCode from opencode.ai; its free models need no account or key. Freefall runs it in the background. Any model OpenCode can use works too, like github-copilot/<model>.")
 
+    /// my-router: a LiteLLM Proxy (local) — an OpenAI-compatible gateway that aggregates many providers.
+    /// Configure the router at http://127.0.0.1:4000 (or your host/port) and use the master key.
+    /// Freefall reads the model list from /v1/models.
+    public static let litellm = ModelPreset(
+        id: "litellm", title: "my-router (LiteLLM, local)", backend: .openAI,
+        baseURL: URL(string: "http://127.0.0.1:4000/v1")!,
+        defaultModel: "gemini-3.8-flash", models: [],
+        needsAPIKey: true, keyHelpURL: URL(string: "https://docs.litellm.ai/docs/proxy/master_key"),
+        allowsCustomBaseURL: true, isLocal: true,
+        setupNote: "Start my-router from its project folder. Enter the base URL (e.g. http://127.0.0.1:4000/v1) and the master key from LITELLM_MASTER_KEY in .env.")
+
     public static let all: [ModelPreset] = [
-        .opencode, .minimax, .deepseek, .kimi, .openrouter, .openai, .gemini, .groq, .anthropic, .ollama, .lmstudio, .custom, .customOpenAI,
+        .opencode, .litellm, .minimax, .deepseek, .kimi, .openrouter, .openai, .gemini, .groq, .anthropic, .ollama, .lmstudio, .custom, .customOpenAI,
     ]
 
     public static func preset(id: String) -> ModelPreset? {
