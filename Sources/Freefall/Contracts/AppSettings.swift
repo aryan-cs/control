@@ -82,6 +82,34 @@ struct ModelChoice: Identifiable, Hashable {
     /// The id of an API model.
     static func apiID(preset: ModelPreset, model: String) -> String { "\(preset.id)/\(model)" }
 
+    /// A human-readable display name for an API model id (without the preset prefix).
+    /// Strips trailing "-free", splits on hyphens, capitalizes each token, and applies known brand casing.
+    static func displayName(for model: String, preset: ModelPreset) -> String {
+        var name = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Strip the "-free" suffix used by OpenCode free models.
+        if name.hasSuffix("-free") { name = String(name.dropLast(5)) }
+        // Split on hyphens and capitalize each token.
+        let tokens = name.split(separator: "-").map { String($0) }
+        // Brand names with interior capitals, and true acronyms that stay uppercase.
+        let special: [String: String] = [
+            "deepseek": "DeepSeek", "minimax": "MiniMax", "mimo": "MiMo",
+            "openai": "OpenAI", "codellama": "CodeLlama", "starcoder": "StarCoder",
+            "vl": "VL", "glm": "GLM", "gpt": "GPT", "oss": "OSS",
+        ]
+        let formatted = tokens.map { token in
+            let lower = token.lowercased()
+            if let styled = special[lower] { return styled }
+            // Tokens like "40b", "27b" -> "40B", "27B"
+            if token.hasSuffix("b") || token.hasSuffix("B") {
+                let num = token.dropLast()
+                return num.allSatisfy({ $0.isNumber || $0 == "." }) ? (num.uppercased() + "B") : token.capitalized
+            }
+            // Everything else title case ("nemotron" -> "Nemotron", "v4.1" -> "V4.1", "hy4" -> "Hy4").
+            return token.capitalized
+        }.joined(separator: " ")
+        return formatted
+    }
+
     static func named(_ id: String) -> ModelChoice {
         if let known = claude.first(where: { $0.id == id }) ?? friendly.first(where: { $0.id == id }) { return known }
         if let preset = apiPreset(for: id) {
@@ -96,10 +124,10 @@ struct ModelChoice: Identifiable, Hashable {
     }
 
     /// The text of the model's menu item: "Fastest — Claude Haiku 5.5" for Claude Code, the friendly name
-    /// or the full model id for API models (they are listed under their provider).
+    /// or the formatted display name for API models (they are listed under their provider).
     var menuTitle: String {
         if ModelChoice.apiPreset(for: id) != nil {
-            return ModelChoice.friendly.contains(self) ? name : ModelChoice.apiModel(for: id)
+            return ModelChoice.friendly.contains(self) ? name : ModelChoice.displayName(for: ModelChoice.apiModel(for: id), preset: ModelChoice.apiPreset(for: id)!)
         }
         let model = detail.components(separatedBy: " — ").first ?? detail
         return model == name ? name : "\(name) — \(model)"
@@ -119,13 +147,13 @@ struct ModelChoice: Identifiable, Hashable {
         return String(id[id.index(after: slash)...])
     }
 
-    /// A short label for the command bar's pill: the model id without its vendor folder
-    /// ("deepseek/deepseek-v4.1-flash" → "deepseek-v4.1-flash"), at most 24 characters.
+    /// A short label for the command bar's pill: the formatted display name, at most 24 characters.
     static func shortName(model: String, preset: ModelPreset) -> String {
         let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return preset.title }
         let last = trimmed.split(separator: "/").last.map(String.init) ?? trimmed
-        return last.count > 24 ? String(last.prefix(23)) + "…" : last
+        let display = displayName(for: last, preset: preset)
+        return display.count > 24 ? String(display.prefix(23)) + "…" : display
     }
 
     /// Up to `limit` suggested models of a provider, followed by `extra` ids not already listed.

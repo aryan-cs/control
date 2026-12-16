@@ -464,7 +464,7 @@ public struct ModelPreset: Sendable, Equatable, Identifiable {
     /// The model is an OpenCode model id: "deepseek-v4.1-flash-free" (OpenCode's own provider) or
     /// "<provider>/<model>" for any provider signed in to OpenCode ("github-copilot/gpt-5.4-mini").
     public static let opencode = ModelPreset(
-        id: "opencode", title: "OpenCode (free models)", backend: .openCode,
+        id: "opencode", title: "OpenCode", backend: .openCode,
         baseURL: URL(string: "http://127.0.0.1")!,
         defaultModel: "deepseek-v4.1-flash-free",
         models: ["deepseek-v4.1-flash-free", "mimo-v2.6-flash-free", "nemotron-3.5-super-vl-free", "hy4-flash-free"],
