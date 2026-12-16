@@ -190,6 +190,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showPanel()
         }
 
+        // Freefall starts recording by default: it should be listening from the moment it
+        // opens, with the mic button in its normal (gray, unmuted) state. A denied permission
+        // or a failed start falls back to muted and surfaces the error.
+        if !needsSetup {
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    try await self.speech.start()
+                    self.panel.setListening(true)
+                } catch {
+                    self.panel.setListening(false)
+                    self.panel.agentError(error.localizedDescription)
+                }
+            }
+        }
+
         Task { await refreshClaudeStatus() }
 
         // Spawn the Claude Code process now so the first instruction doesn't pay its startup cost

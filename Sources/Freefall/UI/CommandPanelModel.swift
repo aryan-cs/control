@@ -14,7 +14,7 @@ final class CommandPanelModel: ObservableObject {
 
     @Published var input = ""
     @Published var phase: AgentPhase = .idle
-    @Published var isListening = false
+    @Published var isListening = true
     @Published var liveTranscript: String?
     @Published private(set) var messages: [Message] = []
     @Published var activity: String?
