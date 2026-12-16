@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Builds Freefall in release mode and assembles a signed app bundle at build/Freefall.app.
-#
-#   scripts/build_app.sh             build and sign build/Freefall.app
-#   scripts/build_app.sh --install   also copy the app to ~/Applications
+# Builds, signs and installs Freefall at ~/Applications/Freefall.app.
+# The previous --install option is still accepted.
 #
 # Signing: set CODESIGN_IDENTITY to choose an identity. Otherwise the first valid
 # "Apple Development" or "Developer ID Application" identity in your keychain is used, and
@@ -18,20 +16,18 @@ VERSION="0.1.0"
 BUILD_NUMBER="1"
 
 BUILD_DIR="$ROOT/build"
-APP_DIR="$BUILD_DIR/$APP_NAME.app"
 ICON_SOURCE="$ROOT/AppIcon.icon"
 MENU_BAR_ICON="$ROOT/Assets/MenuBarIcon.png"
 INSTALL_DIR="$HOME/Applications"
 
 usage() {
     echo "usage: $(basename "$0") [--install]"
-    echo "  --install   copy the built app to ~/Applications"
+    echo "  --install   install to ~/Applications (the default)"
 }
 
-install_app=0
 for arg in "$@"; do
     case "$arg" in
-        --install) install_app=1 ;;
+        --install) : ;;
         -h|--help) usage; exit 0 ;;
         *) echo "error: unknown option: $arg" >&2; usage >&2; exit 2 ;;
     esac
@@ -59,8 +55,18 @@ fi
 
 # --- Bundle ----------------------------------------------------------------------------
 
-echo "==> Assembling $APP_DIR"
-rm -rf "$APP_DIR"
+mkdir -p "$BUILD_DIR" "$INSTALL_DIR"
+stage="$(mktemp -d "$INSTALL_DIR/.freefall-build.XXXXXX")"
+final_app="$INSTALL_DIR/$APP_NAME.app"
+cleanup() {
+    if [[ -d "$stage/previous" && ! -e "$final_app" ]]; then
+        mv "$stage/previous" "$final_app" || return 1
+    fi
+    rm -rf "$stage"
+}
+trap cleanup EXIT
+APP_DIR="$stage/$APP_NAME.app"
+echo "==> Assembling $APP_NAME"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BINARY" "$APP_DIR/Contents/MacOS/$APP_NAME"
 echo "==> Compiling light and dark app icon"
@@ -150,16 +156,11 @@ echo "==> Signing with $identity_label"
 codesign --force --deep --sign "$identity" "$APP_DIR"
 codesign --verify --deep --strict "$APP_DIR"
 
-# --- Install (optional) ----------------------------------------------------------------
-
-final_app="$APP_DIR"
-if [[ "$install_app" -eq 1 ]]; then
-    mkdir -p "$INSTALL_DIR"
-    rm -rf "$INSTALL_DIR/$APP_NAME.app"
-    ditto "$APP_DIR" "$INSTALL_DIR/$APP_NAME.app"
-    final_app="$INSTALL_DIR/$APP_NAME.app"
-    echo "==> Installed to $final_app"
+# Install the verified bundle on the same volume and discard the staging directory.
+if [[ -e "$final_app" ]]; then
+    mv "$final_app" "$stage/previous"
 fi
+mv "$APP_DIR" "$final_app"
 
 echo
 echo "Built $final_app"

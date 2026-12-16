@@ -56,15 +56,14 @@ The model menu in the command bar switches models between tasks, so you can keep
 ```sh
 git clone https://github.com/kendrekaran/freefall.git Freefall
 cd Freefall
-scripts/build_app.sh            # builds and signs build/Freefall.app
-open build/Freefall.app
+scripts/build_app.sh            # builds and signs ~/Applications/Freefall.app
+open ~/Applications/Freefall.app
 ```
 
 Other options:
 
 ```sh
 scripts/run.sh                  # build, quit any running Freefall, then open the new build
-scripts/build_app.sh --install  # also copy the app to ~/Applications
 ```
 
 The build script signs the app with the identity in `CODESIGN_IDENTITY` if you set it, otherwise with the first valid "Apple Development" or "Developer ID Application" certificate in your keychain. If it finds neither, it signs ad hoc and prints a warning: macOS ties privacy permissions to the code signature, so an ad hoc build asks for its permissions again after every rebuild. A free Apple Development certificate (Xcode > Settings > Accounts) avoids that.
@@ -282,7 +281,7 @@ Sources/
 Tests/FreefallCoreTests/
   Fixtures/fake-claude.py   A scripted stand-in for the Claude Code CLI.
 scripts/
-  build_app.sh         Builds and signs build/Freefall.app.
+  build_app.sh         Builds and signs ~/Applications/Freefall.app.
   run.sh               Builds, quits any running copy and opens the app.
   make_icon.swift      Draws the app icon.
 docs/
@@ -303,7 +302,7 @@ The tests run the HTTP backends against an in-process stub server (a `URLProtoco
 
 ### Debug modes
 
-The app binary accepts a few flags for testing without the UI. Run them with `swift run Freefall <flags>` or with the built binary at `build/Freefall.app/Contents/MacOS/Freefall`. Modes that read the screen need the Accessibility permission for whatever runs them (your terminal, when you use `swift run`).
+The app binary accepts a few flags for testing without the UI. Run them with `swift run Freefall <flags>` or with the built binary at `~/Applications/Freefall.app/Contents/MacOS/Freefall`. Modes that read the screen need the Accessibility permission for whatever runs them (your terminal, when you use `swift run`).
 
 The debug modes use the keys saved in the Keychain. An environment variable `FREEFALL_<PRESET>_API_KEY` overrides the saved key for that process: `FREEFALL_DEEPSEEK_API_KEY`, `FREEFALL_KIMI_API_KEY`, `FREEFALL_OPENROUTER_API_KEY` and so on, where `<PRESET>` is the provider id in capitals with `-` replaced by `_` (so `custom-openai` becomes `FREEFALL_CUSTOM_OPENAI_API_KEY`). The variable is read, never stored. The app reads it in every mode, not only the debug ones: if the app is launched with it set (for example through `launchctl setenv`), it replaces the Keychain key and Settings says so.
 

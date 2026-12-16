@@ -18,7 +18,7 @@ swift test
 To run the app itself:
 
 ```sh
-scripts/run.sh          # build, sign, quit any running copy, open build/Freefall.app
+scripts/run.sh          # build, sign, quit any running copy, open ~/Applications/Freefall.app
 ```
 
 Sign the app with a development certificate (set `CODESIGN_IDENTITY`, or create a free Apple Development certificate in Xcode > Settings > Accounts). An ad hoc signature works, but macOS then asks for Accessibility and Screen Recording again after every rebuild.
