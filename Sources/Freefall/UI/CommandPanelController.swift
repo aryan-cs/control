@@ -30,6 +30,13 @@ final class CommandPanelController: PanelPresenting {
     private var lastEscapeUptime: TimeInterval = 0
     /// Ends the click-through that lets the agent's clicks reach the app under the panel.
     private var clickThroughTask: Task<Void, Never>?
+    /// Fades the panel out and orders it out when the idle timer fires or the user switches away.
+    private var hideTask: Task<Void, Never>?
+    private var idleHideTask: Task<Void, Never>?
+    /// The programmatic resign in `resignKeyFocus` must not read as "user switched away".
+    private var suppressResignHideUntil: TimeInterval = 0
+    private var pointerIsDown = false
+    private var lastIdleReset: TimeInterval = 0
 
     private static let topInset: CGFloat = 10
     private static let doubleEscapeInterval: TimeInterval = 1
@@ -37,6 +44,11 @@ final class CommandPanelController: PanelPresenting {
     private static let confirmReturnDelay: TimeInterval = 0.4
     /// How long the panel stays click-through after the agent's pointer arrives under it.
     private static let clickThroughSlack: TimeInterval = 0.6
+    /// How long the panel stays up untouched before it fades away on its own.
+    private static let idleHideDelay: TimeInterval = 3
+    private static let hideFadeDuration: TimeInterval = 0.18
+    /// Mouse moves over the panel only restart the idle timer at most this often.
+    private static let idleResetThrottle: TimeInterval = 0.8
 
     init(settings: AppSettings) {
         model = CommandPanelModel(modelID: settings.model)
@@ -81,10 +93,47 @@ final class CommandPanelController: PanelPresenting {
                     MainActor.assumeIsolated {
                         guard let self, self.model.panelIsKey != self.panel.isKeyWindow else { return }
                         self.model.panelIsKey = self.panel.isKeyWindow
+                        if self.panel.isKeyWindow {
+                            self.noteUserInteraction()
+                        } else {
+                            self.panelResignedKey()
+                        }
                     }
                 }
                 .store(in: &subscriptions)
         }
+
+        // Switching to another app while the panel sits idle ends it right away, like Spotlight.
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] note in
+                MainActor.assumeIsolated {
+                    guard let self,
+                          let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                          app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
+                    self.userSwitchedAway()
+                }
+            }
+            .store(in: &subscriptions)
+
+        // Typing into the field is use, so it holds the panel open.
+        model.$input
+            .dropFirst()
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.noteUserInteraction() }
+            }
+            .store(in: &subscriptions)
+
+        // An open model menu is the user choosing, not leaving: hold the panel until it closes.
+        NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.cancelIdleTimer() }
+            }
+            .store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshIdleTimer() }
+            }
+            .store(in: &subscriptions)
 
         NotificationCenter.default.publisher(for: UIAgentPointer.willMoveNotification)
             .sink { [weak self] note in
@@ -127,6 +176,8 @@ final class CommandPanelController: PanelPresenting {
 
         panel.onEscape = { [weak self] in self?.handleEscape() }
         panel.onReturn = { [weak self] in self?.handleReturn() }
+        panel.onUserInteraction = { [weak self] in self?.noteUserInteraction() }
+        panel.onPointerDown = { [weak self] down in self?.pointerDownChanged(down) }
     }
 
     private func wireModel() {
@@ -154,7 +205,11 @@ final class CommandPanelController: PanelPresenting {
     var isVisible: Bool { panel.isVisible }
 
     func show() {
-        guard !panel.isVisible else { return }
+        cancelPendingHide()
+        guard !panel.isVisible else {
+            noteUserInteraction()
+            return
+        }
         applyFrame(initialFrame())
         let fade = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         panel.alphaValue = fade ? 0 : 1
@@ -166,12 +221,107 @@ final class CommandPanelController: PanelPresenting {
                 panel.animator().alphaValue = 1
             }
         }
+        noteUserInteraction()
     }
 
     func hide() {
         resolveConfirmation(false, restoreFocus: false)
-        guard panel.isVisible else { return }
-        panel.orderOut(nil)
+        hideAnimated()
+    }
+
+    /// Stops a fade in progress and puts the panel back at full opacity.
+    /// Must run before any visibility guard: a panel mid-fade is still visible.
+    private func cancelPendingHide() {
+        guard hideTask != nil else { return }
+        hideTask?.cancel()
+        hideTask = nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 1
+        }
+        panel.alphaValue = 1
+    }
+
+    /// Fades the panel out, then orders it out. Showing it again mid-fade cancels the fade.
+    private func hideAnimated() {
+        cancelIdleTimer()
+        guard panel.isVisible, hideTask == nil else { return }
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        hideTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            if !reduceMotion {
+                await NSAnimationContext.runAnimationGroup { context in
+                    context.duration = Self.hideFadeDuration
+                    context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                    self.panel.animator().alphaValue = 0
+                }
+            }
+            guard !Task.isCancelled else { return }
+            self.panel.orderOut(nil)
+            self.panel.alphaValue = 1
+            self.hideTask = nil
+        }
+    }
+
+    // MARK: - On-demand dismissal
+
+    /// The panel only auto-dismisses when nothing needs it: no agent work, no pending
+    /// confirmation, no listening session, and no pointer held down on it.
+    private var shouldAutoHide: Bool {
+        panel.isVisible && !pointerIsDown && !model.phase.isBusy
+            && confirmContinuation == nil && model.confirmation == nil && !model.isListening
+    }
+
+    /// (Re)starts the 3-second countdown, or cancels it if the panel should stay.
+    private func refreshIdleTimer() {
+        cancelIdleTimer()
+        guard shouldAutoHide else { return }
+        idleHideTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.idleHideDelay))
+            guard let self, !Task.isCancelled else { return }
+            self.idleHideTask = nil
+            if self.shouldAutoHide {
+                self.hideAnimated()
+            } else {
+                self.refreshIdleTimer()
+            }
+        }
+    }
+
+    private func cancelIdleTimer() {
+        idleHideTask?.cancel()
+        idleHideTask = nil
+    }
+
+    /// Any real use (typing, clicking, moving over the panel) restarts the countdown.
+    private func noteUserInteraction() {
+        cancelPendingHide()
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastIdleReset >= Self.idleResetThrottle else { return }
+        lastIdleReset = now
+        refreshIdleTimer()
+    }
+
+    private func pointerDownChanged(_ down: Bool) {
+        pointerIsDown = down
+        if down {
+            noteUserInteraction()
+        } else {
+            lastIdleReset = 0
+            refreshIdleTimer()
+        }
+    }
+
+    /// Losing keyboard focus usually means the user went back to their app: close at once,
+    /// unless we resigned programmatically to hand the keyboard to the agent.
+    private func panelResignedKey() {
+        guard ProcessInfo.processInfo.systemUptime >= suppressResignHideUntil else { return }
+        userSwitchedAway()
+    }
+
+    private func userSwitchedAway() {
+        guard shouldAutoHide else { return }
+        hideAnimated()
     }
 
     /// Hides the panel if it has keyboard focus; otherwise shows it (if needed) and focuses it.
@@ -209,6 +359,7 @@ final class CommandPanelController: PanelPresenting {
     /// acts there: synthetic keystrokes go to whichever window is key. Also hands activation back
     /// if Freefall itself is active (after Settings, onboarding or launch).
     func resignKeyFocus() {
+        suppressResignHideUntil = ProcessInfo.processInfo.systemUptime + 0.5
         if panel.isKeyWindow, panel.isVisible {
             panel.orderOut(nil)
             panel.orderFrontRegardless()
@@ -219,6 +370,7 @@ final class CommandPanelController: PanelPresenting {
     func setListening(_ listening: Bool) {
         if model.isListening != listening { model.isListening = listening }
         if !listening { meter.reset() }
+        refreshIdleTimer()
     }
 
     func setVoiceLevel(_ level: Float) {
@@ -249,6 +401,7 @@ final class CommandPanelController: PanelPresenting {
         }
         if model.phase != phase { model.phase = phase }
         if !phase.isBusy && model.activity != nil { model.activity = nil }
+        refreshIdleTimer()
     }
 
     func agentActivity(_ text: String?) {
@@ -276,6 +429,7 @@ final class CommandPanelController: PanelPresenting {
         // would land on the card. It is answered with a click, or Return / Escape once the user
         // has focused the panel themselves.
         if wasKey { focusInput() } else { show() }
+        cancelIdleTimer()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 confirmContinuation = continuation
@@ -298,6 +452,7 @@ final class CommandPanelController: PanelPresenting {
         model.metrics = nil
         // Typed or spoken, the task acts in the user's app: the keyboard must not stay in the panel.
         resignKeyFocus()
+        cancelIdleTimer()
     }
 
     // MARK: - Keys
@@ -362,6 +517,7 @@ final class CommandPanelController: PanelPresenting {
         model.confirmation = nil
         continuation.resume(returning: approved)
         if restoreFocus && (approved || !wasKeyBeforeConfirm) { resignKeyFocus() }
+        refreshIdleTimer()
     }
 
     // MARK: - Agent pointer
@@ -458,6 +614,8 @@ private final class CommandPanelHostingView: NSHostingView<CommandPanelView> {
 private final class CommandPanelWindow: UIActiveGlassPanel {
     var onEscape: (() -> Void)?
     var onReturn: (() -> Void)?
+    var onUserInteraction: (() -> Void)?
+    var onPointerDown: ((Bool) -> Void)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -466,6 +624,19 @@ private final class CommandPanelWindow: UIActiveGlassPanel {
     /// instruction into it, submit it as a steer, stop the task or answer a confirmation).
     override func sendEvent(_ event: NSEvent) {
         if UISyntheticInputFilter.isSynthetic(event) { return }
+        switch event.type {
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+            onPointerDown?(true)
+            onUserInteraction?()
+        case .leftMouseUp, .rightMouseUp, .otherMouseUp:
+            onPointerDown?(false)
+            onUserInteraction?()
+        case .keyDown, .keyUp, .flagsChanged, .scrollWheel, .mouseMoved, .leftMouseDragged,
+             .rightMouseDragged, .otherMouseDragged, .magnify, .rotate, .swipe, .beginGesture, .endGesture:
+            onUserInteraction?()
+        default:
+            break
+        }
         super.sendEvent(event)
     }
 
