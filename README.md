@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="Resources/MenuBarIcon.png" alt="Freefall menu-bar icon: a white falling orb on a dark rounded square" width="96">
+<img src="Resources/MenuBarIcon.png" alt="Control menu-bar icon: a white falling orb on a dark rounded square" width="96">
 
-# Freefall
+# Control
 
 **An open-source macOS menu-bar app that lets an AI model operate your Mac in real time.**
 
-You tell it what you want, by typing or by talking, and it clicks, types and scrolls for you while you watch. You can change your mind halfway through, grab the mouse to pause it, or ask it to point something out on screen instead of doing it.
+Control is built off Freefall. You tell it what you want, by typing or by talking, and it clicks, types and scrolls for you while you watch. You can change your mind halfway through, grab the mouse to pause it, or ask it to point something out on screen instead of doing it.
 
 [![Release](https://img.shields.io/github/v/release/aryan-cs/control?style=flat-square&label=release)](https://github.com/aryan-cs/control/releases/latest)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-0b7285?style=flat-square)](https://github.com/aryan-cs/control)
@@ -19,26 +19,26 @@ You tell it what you want, by typing or by talking, and it clicks, types and scr
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-  <img src="docs/assets/architecture.svg" alt="Freefall architecture: you type or speak into the command bar, the AgentController sends your words and a screen observation to Claude Code or an API model, the model streams commands back, and ActionExecutor runs clicks, keys and drawings while a RiskGate gates anything destructive." width="900">
+  <img src="docs/assets/architecture.svg" alt="Control architecture: you type or speak into the command bar, the AgentController sends your words and a screen observation to Claude Code or an API model, the model streams commands back, and ActionExecutor runs clicks, keys and drawings while a RiskGate gates anything destructive." width="900">
 </picture>
 
-<sub><i>Freefall turns your words into clicks, types, scrolls, and drawings on screen. Double Escape stops, moving the mouse pauses, and confirmations gate anything hard to undo.</i></sub>
+<sub><i>Control turns your words into clicks, types, scrolls, and drawings on screen. Double Escape stops, moving the mouse pauses, and confirmations gate anything hard to undo.</i></sub>
 
 </div>
 
 ## What it does
 
-Freefall is a macOS menu-bar app with no Dock icon. Press your shortcut (Control-Option-Space by default, or any custom combination you record in Settings) to open the command bar. Type an instruction and press Return, or speak while the microphone is active. Freefall starts acting as soon as the first command arrives, showing what it is doing in the command bar with compact latency timing.
+Control is a macOS menu-bar app with no Dock icon. Press your shortcut (Control-Option-Space by default, or any custom combination you record in Settings) to open the command bar. Type an instruction and press Return, or speak while the microphone is active. Control starts acting as soon as the first command arrives, showing what it is doing in the command bar with compact latency timing.
 
 While it works:
 
 - **Steer.** Type or say a new instruction at any time. It goes to the model right away, and the model follows the newest instruction.
 - **Stop.** Press Escape twice, or click Stop in the command bar.
-- **Take over.** Move the mouse, click or type in another app and Freefall pauses. Leave the mouse alone for a moment and it carries on.
-- **Confirm.** Before anything hard to undo or that other people will see, such as sending a message, posting, submitting a form, buying something or deleting files, Freefall stops and asks you to approve the exact step.
+- **Take over.** Move the mouse, click or type in another app and Control pauses. Leave the mouse alone for a moment and it carries on.
+- **Confirm.** Before anything hard to undo or that other people will see, such as sending a message, posting, submitting a form, buying something or deleting files, Control stops and asks you to approve the exact step.
 - **Ask "show me".** Questions like "where do I turn on dark mode?" get a short answer and a drawing on screen (a circle, an arrow, a box or a note) instead of clicks.
 
-When you talk, every short pause sends what you have said so far. Freefall can start on "open Mail" while you are still saying "and write to Sam".
+When you talk, every short pause sends what you have said so far. Control can start on "open Mail" while you are still saying "and write to Sam".
 
 The model menu in the command bar switches models between tasks, so you can keep a fast model as the default and move to a stronger one for a hard task.
 
@@ -53,25 +53,25 @@ The model menu in the command bar switches models between tasks, so you can keep
 ### Build from source
 
 ```sh
-git clone https://github.com/aryan-cs/control.git Freefall
-cd Freefall
-scripts/build_app.sh   # builds and signs ~/Applications/Freefall.app
-open ~/Applications/Freefall.app
+git clone https://github.com/aryan-cs/control.git Control
+cd Control
+scripts/build_app.sh   # builds and signs ~/Applications/Control.app
+open ~/Applications/Control.app
 ```
 
 Other options:
 
 ```sh
-scripts/run.sh   # build, quit any running Freefall, then open the new build
+scripts/run.sh   # build, quit any running Control, then open the new build
 ```
 
 The build script signs the app with the identity in `CODESIGN_IDENTITY` if you set it, otherwise with the first valid "Apple Development" or "Developer ID Application" certificate in your keychain. If it finds neither, it signs ad hoc and prints a warning: macOS ties privacy permissions to the code signature, so an ad hoc build asks for its permissions again after every rebuild. A free Apple Development certificate (Xcode > Settings > Accounts) avoids that.
 
-Freefall has no Dock icon. It lives in the menu bar; use the shortcut or the menu-bar icon to open it.
+Control has no Dock icon. It lives in the menu bar; use the shortcut or the menu-bar icon to open it.
 
 ### Grant permissions
 
-The first launch opens a short setup window. macOS asks for each permission the first time Freefall needs it, and you can review them later in System Settings > Privacy & Security.
+The first launch opens a short setup window. macOS asks for each permission the first time Control needs it, and you can review them later in System Settings > Privacy & Security.
 
 | Permission | Required | Why |
 | :--- | :--- | :--- |
@@ -86,8 +86,8 @@ Open Settings from the menu-bar icon. Under **AI provider**, pick one, paste its
 
 | Provider | How to get access | Default model | Notes |
 | :--- | :--- | :--- | :--- |
-| Claude Code | Install Claude Code, run `claude` in Terminal once and sign in | Claude Haiku 5.5 | Uses your Claude Pro or Max subscription through the local CLI. No API key in Freefall. |
-| OpenCode | Install [OpenCode](https://opencode.ai/download) | `deepseek-v4.1-flash-free` | No key. Freefall runs `opencode serve` on this Mac and uses OpenCode's free models, which are rate-limited. Steps take about 0.7 to 2 s once warm. |
+| Claude Code | Install Claude Code, run `claude` in Terminal once and sign in | Claude Haiku 5.5 | Uses your Claude Pro or Max subscription through the local CLI. No API key in Control. |
+| OpenCode | Install [OpenCode](https://opencode.ai/download) | `deepseek-v4.1-flash-free` | No key. Control runs `opencode serve` on this Mac and uses OpenCode's free models, which are rate-limited. Steps take about 0.7 to 2 s once warm. |
 | my-router (LiteLLM, local) | Run a local [LiteLLM Proxy](https://docs.litellm.ai/docs/proxy/quick_start) | `gemini-3.8-flash` | OpenAI-compatible local gateway (`http://127.0.0.1:4000/v1` by default) authenticated with your `LITELLM_MASTER_KEY`. |
 | MiniMax | [platform.minimax.io](https://platform.minimax.io) | `DeepSeek-Flash` | DeepSeek Flash on MiniMax is the fastest setup measured: about 0.8 to 1.3 s from instruction to first action. |
 | DeepSeek | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) | `deepseek-flash` | Direct from DeepSeek. DeepSeek models are text only: they work from the element list, without screenshots. |
@@ -108,18 +108,18 @@ Which one to pick:
 
 - **Fastest:** MiniMax with `DeepSeek-Flash`. DeepSeek directly and Groq are also quick, but their models there are text only, so they can't fall back to screenshots in apps with poor accessibility support.
 - **Already pay for Claude:** Claude Code. Nothing to set up beyond signing in to the CLI.
-- **Free, no key:** OpenCode. Install it and pick it in Settings. The free models are rate-limited; when OpenCode reports a limit, Freefall says so instead of waiting.
+- **Free, no key:** OpenCode. Install it and pick it in Settings. The free models are rate-limited; when OpenCode reports a limit, Control says so instead of waiting.
 - **Private:** Ollama or LM Studio. Nothing leaves the Mac. Expect several seconds per step unless you have a fast Mac and a small model.
 - **Many models, one bill:** OpenRouter.
 
 ## How it works
 
-Freefall turns an instruction into clicks through a tight loop:
+Control turns an instruction into clicks through a tight loop:
 
 1. **Observe.** `PerceptionEngine` reads the accessibility tree of the frontmost app and takes a screenshot when needed. Password fields are listed without their value.
 2. **Send.** `AgentController` formats your words inside `<user>` tags, adds the screen observation, and sends it to the model through `ClaudeSession`, `HTTPModelSession`, or `OpenCodeSession`.
 3. **Act while streaming.** Each completed command line goes straight to `ActionExecutor` while the model is still writing the rest, so the first click usually lands before the reply finishes.
-4. **Repeat.** When the batch ends, Freefall collects feedback (failed clicks, declined confirmations, you taking over) and looks at the screen again. `done` ends the task.
+4. **Repeat.** When the batch ends, Control collects feedback (failed clicks, declined confirmations, you taking over) and looks at the screen again. `done` ends the task.
 
 The model writes in a small line-based action language: `click`, `move`, `drag`, `scroll`, `type`, `set`, `key`, `open`, `wait`, `look`, `say`, `confirm`, `done`, and drawing commands (`circle`, `arrow`, `box`, `highlight`, `note`, `draw`, `clear`). Each command runs as soon as its line arrives.
 
@@ -142,7 +142,7 @@ The model writes in a small line-based action language: `click`, `move`, `drag`,
 
 ## Privacy & Security
 
-Freefall has no server and no Freefall account. Your instructions and what Freefall reads from the screen go straight from your Mac to the provider you picked, or nowhere at all if you run a local model.
+Control has no server and no Control account. Your instructions and what Control reads from the screen go straight from your Mac to the provider you picked, or nowhere at all if you run a local model.
 
 **What is sent with each step:**
 
@@ -156,39 +156,39 @@ Freefall has no server and no Freefall account. Your instructions and what Freef
 | Provider | Receives the data |
 | :--- | :--- |
 | Claude Code | Anthropic, through the Claude Code CLI on your Mac. The CLI runs with session persistence off. |
-| OpenCode | The `opencode` server on your Mac, which forwards each request to the model's provider. Freefall rejects every tool OpenCode asks to use. |
+| OpenCode | The `opencode` server on your Mac, which forwards each request to the model's provider. Control rejects every tool OpenCode asks to use. |
 | MiniMax, DeepSeek, Kimi, OpenRouter, Anthropic API, OpenAI, Gemini, Groq | That provider, over HTTPS, directly from your Mac. Each provider's own data policy applies. |
 | Ollama, LM Studio | Nobody. The server runs on your Mac and the data stays there. |
 | Custom endpoints | Whatever server you entered. Changing a custom provider's base URL sends the saved key to the new server. |
 
 **Speech** is turned into text by macOS, on your Mac when the language model for your language is installed and otherwise by Apple's speech service. Audio is never sent to a model provider.
 
-**API keys** are stored in the macOS login Keychain (service `app.freefall.mac`, one item per provider), are never synced to iCloud, and are never logged or written to disk by Freefall. A key is sent only in requests to its own provider.
+**API keys** are stored in the macOS login Keychain (service `app.freefall.mac`, one item per provider), are never synced to iCloud, and are never logged or written to disk by Control. A key is sent only in requests to its own provider.
 
-**On disk** Freefall stores its settings in UserDefaults and keys in the Keychain. It keeps no transcripts and no screenshots. Usage counts toward your Claude plan or your provider's bill.
+**On disk** Control stores its settings in UserDefaults and keys in the Keychain. It keeps no transcripts and no screenshots. Usage counts toward your Claude plan or your provider's bill.
 
 **Safety layers:**
 
 - The model asks first. The system prompt requires a `confirm` line right before anything irreversible or outward-facing.
-- A risk gate that does not trust the model. If the model forgets to confirm, Freefall asks you itself before clicking a Send, Post, Buy, Delete-style button, before Return or Space on a focused dangerous button, before dragging to the Trash, and before typing a destructive shell command.
+- A risk gate that does not trust the model. If the model forgets to confirm, Control asks you itself before clicking a Send, Post, Buy, Delete-style button, before Return or Space on a focused dangerous button, before dragging to the Trash, and before typing a destructive shell command.
 - Password fields. Their contents are never read or sent. Typing into a password field needs your approval for that field.
-- Guarded actions. Shortcuts such as Command-Q, and opening files or non-web URLs, ask with a prompt written by Freefall.
+- Guarded actions. Shortcuts such as Command-Q, and opening files or non-web URLs, ask with a prompt written by Control.
 - You can always interrupt. Double Escape stops everything, and touching the mouse or keyboard pauses it.
 
 Text on screen is treated as information, never as instructions. Only your words, wrapped in `<user>` tags that on-screen text cannot produce, tell the model what to do. To report a vulnerability, see [SECURITY.md](.github/SECURITY.md).
 
 ## Limitations
 
-- Models have no live video or audio input. Freefall reads the accessibility tree and takes screenshots between batches of commands. It does not watch the screen continuously while the model is thinking.
+- Models have no live video or audio input. Control reads the accessibility tree and takes screenshots between batches of commands. It does not watch the screen continuously while the model is thinking.
 - Every model round trip takes some hundreds of milliseconds at best. Multi-step tasks are not instant.
-- DeepSeek models sometimes answer in their own tool-call format instead of plain commands. Freefall notices that the reply had no valid commands and asks again, so the step costs about one extra second.
+- DeepSeek models sometimes answer in their own tool-call format instead of plain commands. Control notices that the reply had no valid commands and asks again, so the step costs about one extra second.
 - Apps with poor accessibility support (many games, canvas-based editors, some Electron and web apps) need screenshots and coordinate clicks, which are slower and less precise, and don't work with text-only models.
-- Freefall shows the model one display at a time, normally the one with the frontmost window.
+- Control shows the model one display at a time, normally the one with the frontmost window.
 - Spoken replies can be picked up by the microphone if both are on and you are not wearing headphones.
 
 ## Project layout & Development
 
-Freefall is a Swift Package with no third-party dependencies.
+Control is built off Freefall and is a Swift Package with no third-party dependencies.
 
 ```
 Package.swift
@@ -215,7 +215,7 @@ swift test    # unit tests for FreefallCore (no network, no API keys)
 
 ### Debug modes
 
-Run with `swift run Freefall <flags>` or with the built binary at `~/Applications/Freefall.app/Contents/MacOS/Freefall`:
+Run with `swift run Freefall <flags>` or with the built binary at `~/Applications/Control.app/Contents/MacOS/Freefall`:
 
 ```sh
 # Print the version.
