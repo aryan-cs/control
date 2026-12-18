@@ -55,7 +55,7 @@ The model menu in the command bar switches models between tasks, so you can keep
 ### Build and open
 
 ```sh
-git clone https://github.com/aryan-cs/freefall.git Freefall
+git clone https://github.com/aryan-cs/control.git Freefall
 cd Freefall
 scripts/build_app.sh            # builds and signs ~/Applications/Freefall.app
 open ~/Applications/Freefall.app
