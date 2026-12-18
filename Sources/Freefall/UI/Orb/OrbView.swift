@@ -3,6 +3,7 @@ import SwiftUI
 
 // MARK: - Siri Wave Options ABI (macOS 26+)
 
+#if compiler(>=6.2)
 /// Exact 48-byte layout verified from SwiftUICore's
 /// `SwiftUI._Glass.SiriWaveOptions.init(anchorPoint:opacity:personality:audioPowerLevel:)`
 @available(macOS 26.0, *)
@@ -71,6 +72,7 @@ extension Glass {
         }
     }
 }
+#endif
 
 // MARK: - Orb State
 
@@ -94,6 +96,7 @@ final class OrbState: ObservableObject {
 
 // MARK: - Orb View (macOS 26+)
 
+#if compiler(>=6.2)
 @available(macOS 26.0, *)
 private struct NativeAppleSiriOrbView: View {
     @ObservedObject var state: OrbState
@@ -234,6 +237,7 @@ private struct NativeAppleSiriOrbView: View {
         }
     }
 }
+#endif
 
 /// The orb shown in the command panel when Textless mode is on.
 /// Falls back to a simple mic indicator on macOS < 26.
@@ -254,22 +258,28 @@ struct OrbView: View {
         // Bake the user's scale into the orb's dimensions (not just a .scaleEffect on a fixed
         // canvas) so the slider actually resizes the orb. The shadow padding scales too so the
         // canvas always fits the orb plus its exterior drop shadow.
+        #if compiler(>=6.2)
         let diameter = Self.baseDiameter * scale
         let canvasSize = Self.baseCanvasSize * scale
-
         if #available(macOS 26.0, *) {
             NativeAppleSiriOrbView(state: state, diameter: diameter, canvasSize: canvasSize)
                 .frame(width: canvasSize, height: canvasSize)
         } else {
-            // Fallback: simple mic indicator
-            let listening = state.personality == 0
-            ZStack {
-                Circle().fill(Color.white.opacity(0.08))
-                Image(systemName: listening ? "mic.fill" : "mic.slash")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 30 * scale, height: 30 * scale)
+            fallbackIndicator
         }
+        #else
+        fallbackIndicator
+        #endif
+    }
+
+    private var fallbackIndicator: some View {
+        let listening = state.personality == 0
+        return ZStack {
+            Circle().fill(Color.white.opacity(0.08))
+            Image(systemName: listening ? "mic.fill" : "mic.slash")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+        }
+        .frame(width: 30 * scale, height: 30 * scale)
     }
 }

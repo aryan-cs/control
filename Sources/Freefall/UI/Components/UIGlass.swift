@@ -22,6 +22,7 @@ class UIActiveGlassPanel: NSPanel {
 
 // MARK: - Glass host
 
+#if compiler(>=6.2)
 /// Liquid Glass backing for a floating panel's content, on macOS 26 and later. The caller keeps
 /// its pre-glass background for older systems (see `UIGlass.host(for:cornerRadius:)`).
 @available(macOS 26.0, *)
@@ -98,6 +99,7 @@ final class UIGlassHostView: NSView {
         fatalError("init(coder:) is not supported")
     }
 }
+#endif
 
 // MARK: - Glass plumbing
 
@@ -105,16 +107,29 @@ final class UIGlassHostView: NSView {
 /// the glass host where available, the content itself (with its own older background) elsewhere.
 enum UIGlass {
     static var isAvailable: Bool {
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) { return true }
+        #endif
         return false
     }
 
     @MainActor
     static func host(for contentView: NSView, cornerRadius: CGFloat, glassLevel: GlassLevel = .medium) -> NSView {
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             return UIGlassHostView(contentView: contentView, cornerRadius: cornerRadius, tintColor: glassLevel.tintColor)
         }
+        #endif
         return contentView
+    }
+
+    @MainActor
+    static func setTintColor(_ tintColor: NSColor, on hostView: NSView?) {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), let glassHost = hostView as? UIGlassHostView {
+            glassHost.glassView.tintColor = tintColor
+        }
+        #endif
     }
 }
 

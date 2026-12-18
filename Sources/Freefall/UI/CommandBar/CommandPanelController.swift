@@ -326,10 +326,7 @@ final class CommandPanelController: PanelPresenting {
     }
 
     private func updateGlassLevel(_ level: GlassLevel) {
-        if #available(macOS 26.0, *) {
-            guard let glassHost = glassHostView as? UIGlassHostView else { return }
-            glassHost.glassView.tintColor = level.tintColor
-        }
+        UIGlass.setTintColor(level.tintColor, on: glassHostView)
     }
 
     private func wireModel() {
