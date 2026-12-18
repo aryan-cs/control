@@ -76,7 +76,11 @@ xcrun actool --compile "$APP_DIR/Contents/Resources" \
     --output-partial-info-plist "$BUILD_DIR/AppIcon-info.plist" \
     "$ICON_SOURCE" > "$BUILD_DIR/AppIcon-actool-result.plist"
 cp "$MENU_BAR_ICON" "$APP_DIR/Contents/Resources/MenuBarIcon.png"
-# Copy cursor resource
+# Generate and copy cursor resource
+mkdir -p "$BUILD_DIR/cache/cursors"
+if [[ ! -f "$BUILD_DIR/cache/cursors/cursor-white.png" && -f "$SCRIPT_DIR/make_cursor.swift" ]]; then
+    xcrun swift "$SCRIPT_DIR/make_cursor.swift" "$BUILD_DIR/cache/cursors/cursor-white.png"
+fi
 if [[ -f "$BUILD_DIR/cache/cursors/cursor-white.png" ]]; then
     cp "$BUILD_DIR/cache/cursors/cursor-white.png" "$APP_DIR/Contents/Resources/cursor-white.png"
 fi

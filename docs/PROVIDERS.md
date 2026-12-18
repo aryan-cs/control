@@ -12,7 +12,7 @@ There are five backends:
 | --- | --- | --- | --- |
 | Claude Code | Claude Code CLI, `stream-json` over stdin/stdout | none (a local process) | Claude Code |
 | `anthropicAPI` | Anthropic Messages API, streamed with server-sent events | `{base URL}/v1/messages` | MiniMax, DeepSeek, Kimi, OpenRouter, Anthropic API, custom Anthropic-compatible |
-| `openAI` | OpenAI Chat Completions, streamed with server-sent events | `{base URL}/chat/completions` | OpenAI, Gemini, Groq, LM Studio, custom OpenAI-compatible |
+| `openAI` | OpenAI Chat Completions, streamed with server-sent events | `{base URL}/chat/completions` | OpenAI, Gemini, Groq, my-router (LiteLLM), LM Studio, custom OpenAI-compatible |
 | `ollama` | Ollama's native API, streamed as NDJSON | `{base URL}/api/chat` | Ollama |
 | `openCode` | A local `opencode serve` process: REST to start a turn, server-sent events for the reply | `http://127.0.0.1:<random port>` | OpenCode |
 
@@ -28,7 +28,8 @@ Some models can't read images. A preset lists them as text-only (the DeepSeek mo
 
 | Id | Title | Backend | Base URL | Auth header | Default model | Suggested models |
 | --- | --- | --- | --- | --- | --- | --- |
-| `opencode` | OpenCode (free models) | `openCode` | a local server Freefall starts | Basic auth with a random password | `deepseek-v4.1-flash-free` | `deepseek-v4.1-flash-free`, `mimo-v2.6-flash-free`, `nemotron-3.5-super-vl-free`, `hy4-flash-free`, listed with `opencode models` |
+| `opencode` | OpenCode | `openCode` | a local server Freefall starts | Basic auth with a random password | `deepseek-v4.1-flash-free` | `deepseek-v4.1-flash-free`, `mimo-v2.6-flash-free`, `nemotron-3.5-super-vl-free`, `hy4-flash-free`, listed with `opencode models` |
+| `litellm` | my-router (LiteLLM, local) | `openAI` | `http://127.0.0.1:4000/v1` (editable) | `Authorization: Bearer` | `gemini-3.8-flash` | listed from `/v1/models` |
 | `minimax` | MiniMax | `anthropicAPI` | `https://api.minimax.io/anthropic` | `x-api-key` | `DeepSeek-Flash` | `DeepSeek-Flash`, `MiniMax-M3.1-Flash`, `MiniMax-M3` |
 | `deepseek` | DeepSeek | `anthropicAPI` | `https://api.deepseek.com/anthropic` | `x-api-key` | `deepseek-flash` | `deepseek-flash`, `deepseek-v4-pro` |
 | `kimi` | Kimi (Moonshot) | `anthropicAPI` | `https://api.moonshot.ai/anthropic` | `Authorization: Bearer` | `kimi-k2.7-code-highspeed` | `kimi-k2.7-code-highspeed`, `kimi-k3`, `kimi-k2.6` |
@@ -73,6 +74,12 @@ How it works:
 - DeepSeek models sometimes write commands as DeepSeek's tool-call markup; Freefall reads the command out of that markup.
 
 Limits: the free models are rate-limited. When OpenCode reports a limit or starts retrying, Freefall stops the turn at once with a message instead of letting OpenCode retry for minutes. With the free DeepSeek model, a step takes about 0.7 to 2 s once the server is warm (about a second more when the model first reaches for a tool) and the first step about 4 to 6 s, because requests pass through the local server and OpenCode's service. Models marked text-only (`deepseek-v4.1-flash-free`, `hy4-flash-free`) get no screenshots.
+
+### my-router (LiteLLM, local)
+
+- Local OpenAI-compatible LiteLLM Proxy gateway (`http://127.0.0.1:4000/v1` by default, editable in Settings).
+- Authenticate with your LiteLLM master key (`LITELLM_MASTER_KEY` from `.env`), sent as `Authorization: Bearer`.
+- Click **Refresh models** to pull all configured models from `{base URL}/models`, and use the search field in the model picker to filter long router model lists.
 
 ### MiniMax
 

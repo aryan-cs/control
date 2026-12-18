@@ -2,7 +2,7 @@
 
 Freefall is an open-source macOS menu-bar app that lets an AI model operate your Mac in real time. You tell it what you want, by typing or by talking, and it clicks, types and scrolls for you while you watch. You can change your mind halfway through, grab the mouse to pause it, or ask it to point something out on screen instead of doing it.
 
-You choose the model. Freefall works with your Claude subscription through the local Claude Code CLI, with OpenCode's free models (no key at all), with an API key from DeepSeek, Kimi (Moonshot), MiniMax, OpenRouter, Anthropic, OpenAI, Google Gemini or Groq, with any Anthropic- or OpenAI-compatible endpoint, or fully offline with Ollama or LM Studio.
+You choose the model. Freefall works with your Claude subscription through the local Claude Code CLI, with OpenCode's free models (no key at all), with a local LiteLLM gateway (`my-router`), with an API key from DeepSeek, Kimi (Moonshot), MiniMax, OpenRouter, Anthropic, OpenAI, Google Gemini or Groq, with any Anthropic- or OpenAI-compatible endpoint, or fully offline with Ollama or LM Studio.
 
 There is no Freefall server and no Freefall account. Your instructions and what Freefall reads from the screen go straight from your Mac to the provider you picked, or nowhere at all if you run a local model.
 
@@ -24,12 +24,13 @@ Freefall was inspired by OpenAI's Skydive and covers the same ground: voice or t
 
 ## Using it
 
-1. Press **⌃⌥Space** (Control-Option-Space) to bring up the command bar. The shortcut can be changed in Settings.
-2. Type an instruction and press Return, or click the microphone and say it.
+1. Press **⌃⌥Space** (Control-Option-Space) — or record any custom shortcut or single modifier key like **Right ⌥** in Settings — to bring up Freefall. Freefall stays silent on launch until you press your shortcut; double-tapping Option toggles voice recording.
+2. Type an instruction and press Return, or speak while the microphone is active (live dictation streams inline in the Liquid Glass command pill).
    - "Open a new Safari tab and go to apple.com"
    - "Reply to Sam's last message in Messages saying I'll be ten minutes late"
    - "Turn on Do Not Disturb"
-3. Freefall starts acting as soon as the first command arrives. The command bar shows what it is doing ("Click #12 Send"), and an orange cursor badge follows the pointer it moves.
+3. Freefall starts acting as soon as the first command arrives. The command bar shows what it is doing ("Click #12 Send") with compact latency timing, squircle highlights in your system accent color, and a cursor badge following the pointer it moves.
+4. Prefer a minimal floating UI? Choose **Switch to Textless Mode** from the menu-bar icon or model menu to replace the command bar with Apple's native Siri orb (`_Glass.siri`, macOS 26+), complete with live microphone audio reactivity, smooth listening-to-thinking morphs, right-click model switching, persisted drag positioning with Shift-snap alignment guides, and an adjustable scale slider in Settings. Dismissing Freefall immediately stops listening, pauses any active run, and clears the screen-edge glow.
 
 While it works:
 
@@ -54,7 +55,7 @@ The model menu in the command bar switches models between tasks, so you can keep
 ### Build and open
 
 ```sh
-git clone https://github.com/kendrekaran/freefall.git Freefall
+git clone https://github.com/aryan-cs/freefall.git Freefall
 cd Freefall
 scripts/build_app.sh            # builds and signs ~/Applications/Freefall.app
 open ~/Applications/Freefall.app
@@ -90,7 +91,8 @@ Open Settings from the menu-bar icon. Under **AI provider**, pick one, paste its
 | Provider | How to get access | Default model | Notes |
 | --- | --- | --- | --- |
 | Claude Code | Install Claude Code, run `claude` in Terminal once and sign in | Claude Haiku 5.5 | Uses your Claude Pro or Max subscription through the local CLI. No API key in Freefall. |
-| OpenCode (free models) | Install [OpenCode](https://opencode.ai/download) | `deepseek-v4.1-flash-free` | No key. Freefall runs `opencode serve` on this Mac and uses OpenCode's free models, which are rate-limited. Models you've signed in to with `opencode auth login` (for example `github-copilot/<model>`) work too. Steps take about 0.7 to 2 s once warm. |
+| OpenCode | Install [OpenCode](https://opencode.ai/download) | `deepseek-v4.1-flash-free` | No key. Freefall runs `opencode serve` on this Mac and uses OpenCode's free models, which are rate-limited. Models you've signed in to with `opencode auth login` (for example `github-copilot/<model>`) work too. Steps take about 0.7 to 2 s once warm. |
+| my-router (LiteLLM, local) | Run a local [LiteLLM Proxy](https://docs.litellm.ai/docs/proxy/quick_start) | `gemini-3.8-flash` | OpenAI-compatible local gateway (`http://127.0.0.1:4000/v1` by default) authenticated with your `LITELLM_MASTER_KEY`. Lists all configured router models via `/v1/models`. |
 | MiniMax | [platform.minimax.io](https://platform.minimax.io) | `DeepSeek-Flash` | DeepSeek Flash on MiniMax is the fastest setup we have measured: about 0.8 to 1.3 s from instruction to first action. |
 | DeepSeek | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) | `deepseek-flash` | Direct from DeepSeek. DeepSeek models are text only: they work from the element list, without screenshots. |
 | Kimi (Moonshot) | [platform.moonshot.ai/console/api-keys](https://platform.moonshot.ai/console/api-keys) | `kimi-k2.7-code-highspeed` | Mainland China keys: use "Other Anthropic-compatible API" with `https://api.moonshot.cn/anthropic`. |
@@ -160,18 +162,20 @@ Drawings accept a color name or hex value at the end: `circle #4 "here" red`.
 
 ## Settings
 
-- **AI provider**: Claude Code or one of the API and local providers above, with its API key, model, base URL (for custom and local servers), **Refresh models** and **Test connection**. Test connection sends one tiny request and reports the time to the first token, or the same error a real task would show. To remove a saved key, click **Remove key** next to "Saved in your Keychain".
+- **AI provider**: Claude Code or one of the API and local providers above, with its API key (masked when saved, with Save, red Remove button, and hover Keychain info tooltip), searchable model picker list plus custom model entry, base URL (for custom and local servers), **Refresh models** and **Test connection**. Test connection sends one tiny request and reports the time to the first token, or the same error a real task would show.
 - **Image input** (API providers): Automatic sends screenshots unless the model is marked text-only; On always sends them, even to a model marked text-only; Off never does.
-- **Model**: for Claude Code, Fastest (Haiku 5.5), Balanced (Sonnet 5.5) or Smartest (Opus 5.5). The command bar's model menu switches between these and your configured API models.
+- **Model**: for Claude Code, Fastest (Haiku 5.5), Balanced (Sonnet 5.5) or Smartest (Opus 5.5). The command bar's (or Textless Mode orb's right-click) model menu switches between these and your configured API models, and toggles between Normal Mode and Textless Mode.
 - **Effort**: how much thinking Claude Code does per turn. Low by default.
 - **Mouse speed**: how quickly the pointer glides before a click, from Instant to Deliberate.
 - **Screenshots**: Auto (when the element list isn't enough, or the model asks), Always or Never, and the screenshot width (1024, 1280 or 1568 pixels).
+- **Glass level**: Liquid Glass panel background tint intensity (Subtle, Medium or Strong).
 - **Max steps per task**: a safety limit on how many rounds one task may take (40 by default).
+- **Textless orb scale**: live scale slider (`0.5x` to `2.0x`) for the native Siri orb in Textless Mode.
 - **Custom instructions**: preferences added to the system prompt, such as "I use Arc, not Safari".
 - **Claude Code CLI > CLI path** (shown while Claude Code is the selected provider): leave empty to detect it automatically. Freefall looks in `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin` and your `PATH`.
 - **Voice**: recognition language (empty means the system language) and the pause length that sends your words (0.7 s by default).
 - **Speak replies**: read the model's messages aloud.
-- **Shortcut**: ⌃⌥Space, ⌃Space, ⌥Space or ⇧⌘Space.
+- **Shortcut**: interactive shortcut recorder accepting any modifier+key combination (⌃⌥Space by default) or a single standalone modifier key such as **Right ⌥**. Double-tapping Option toggles voice recording.
 - **Keep drawings**: leave drawings on screen after a task ends, until the next task or `clear`.
 - **Pause when I use the mouse or keyboard**: on by default.
 - **Run simple requests instantly**: "open Safari", "go to github.com", "new tab", "undo", "scroll down" and similar requests run at once, without asking the model. Anything longer, or an `open` that fails, goes to the model as usual. On by default.
@@ -275,7 +279,8 @@ Sources/
     Contracts/         Shared protocols, settings and coordinate helpers.
     Perception/        Accessibility tree reader and ScreenCaptureKit screenshots.
     Actuation/         Mouse and keyboard events, app launching, confirmations.
-    UI/                Command bar, on-screen drawings, settings and onboarding windows.
+    UI/                Liquid Glass command bar, Textless Mode Siri orb & snap guides,
+                       on-screen drawings, settings and onboarding windows.
     System/            Keychain, voice input, spoken replies, global shortcut,
                        permissions, detection of your own mouse and keyboard use.
 Tests/FreefallCoreTests/
@@ -284,6 +289,7 @@ scripts/
   build_app.sh         Builds and signs ~/Applications/Freefall.app.
   run.sh               Builds, quits any running copy and opens the app.
   make_icon.swift      Draws the app icon.
+  make_cursor.swift    Draws the white pointer cursor icon for the overlay badge.
 docs/
   PROVIDERS.md         Provider setup, endpoints and adding a new provider.
   ARCHITECTURE.md      How the agent loop works and why it is fast.
