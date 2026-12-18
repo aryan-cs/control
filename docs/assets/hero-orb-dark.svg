@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" font-family="system-ui, -apple-system, sans-serif">
+  <defs>
+    <radialGradient id="orbGradDark" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="35%" stop-color="#ffffff" stop-opacity="0.01"/>
+      <stop offset="65%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.45"/>
+    </radialGradient>
+    <linearGradient id="horizonDark" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="40%" stop-color="#22d3ee"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="60%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+    <filter id="glowDark" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <rect width="900" height="520" fill="#0f172a"/>
+
+  <!-- Background panel -->
+  <rect x="60" y="130" width="780" height="260" rx="40" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+
+  <!-- Orb -->
+  <circle cx="240" cy="260" r="110" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <circle cx="240" cy="260" r="110" fill="url(#orbGradDark)"/>
+  <ellipse cx="240" cy="230" rx="100" ry="28" fill="url(#horizonDark)" opacity="0.95" filter="url(#glowDark)"/>
+  <ellipse cx="240" cy="290" rx="100" ry="30" fill="#ffffff" opacity="0.08"/>
+
+  <!-- Command bar -->
+  <rect x="420" y="190" width="420" height="140" rx="24" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect x="450" y="215" width="60" height="60" rx="16" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+  <circle cx="480" cy="245" r="9" fill="#ef4444"/>
+  <circle cx="495" cy="245" r="9" fill="#f59e0b"/>
+  <circle cx="510" cy="245" r="9" fill="#10b981"/>
+  <text x="540" y="232" font-size="15" fill="#f8fafc" font-weight="600">Open a new Safari tab</text>
+  <text x="540" y="256" font-size="13" fill="#94a3b8">Streaming&hellip;</text>
+
+  <!-- Labels -->
+  <text x="240" y="390" text-anchor="middle" font-size="14" font-weight="600" fill="#f8fafc">Textless Mode orb</text>
+  <text x="240" y="408" text-anchor="middle" font-size="12" fill="#94a3b8">Native _Glass.siri orb, macOS 26+</text>
+  <text x="630" y="348" text-anchor="middle" font-size="13" fill="#f8fafc" font-weight="600">Liquid Glass command bar</text>
+  <text x="630" y="364" text-anchor="middle" font-size="12" fill="#94a3b8">Typed or spoken instructions, live output</text>
+
+</svg>

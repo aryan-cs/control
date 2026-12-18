@@ -18,11 +18,11 @@ Control is built off Freefall. You tell it what you want, by typing or by talkin
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-  <img src="docs/assets/architecture.svg" alt="Control architecture: you type or speak into the command bar, the AgentController sends your words and a screen observation to Claude Code or an API model, the model streams commands back, and ActionExecutor runs clicks, keys and drawings while a RiskGate gates anything destructive." width="900">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-orb-dark.svg">
+  <img src="docs/assets/hero-orb-light.svg" alt="Control app UI: the Textless Mode orb (circular glass orb with a glowing horizon) beside the Liquid Glass command bar showing a typed instruction "Open a new Safari tab" streaming results." width="900">
 </picture>
 
-<sub><i>Control turns your words into clicks, types, scrolls, and drawings on screen. Double Escape stops, moving the mouse pauses, and confirmations gate anything hard to undo.</i></sub>
+<sub><i>The actual app: a circular glass orb in Textless Mode next to the Liquid Glass command bar where you type or speak instructions and watch results stream in.</i></sub>
 
 </div>
 
