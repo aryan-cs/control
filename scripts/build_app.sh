@@ -16,8 +16,8 @@ VERSION="0.1.0"
 BUILD_NUMBER="1"
 
 BUILD_DIR="$ROOT/build"
-ICON_SOURCE="$ROOT/AppIcon.icon"
-MENU_BAR_ICON="$ROOT/Assets/MenuBarIcon.png"
+ICON_SOURCE="$ROOT/Resources/AppIcon.icon"
+MENU_BAR_ICON="$ROOT/Resources/MenuBarIcon.png"
 INSTALL_DIR="$HOME/Applications"
 
 usage() {

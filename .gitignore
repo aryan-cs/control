@@ -13,5 +13,6 @@ build/
 .env.*
 *.key
 
-# macOS
+# macOS and dev tools
 .DS_Store
+.playwright-mcp/

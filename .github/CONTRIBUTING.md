@@ -25,9 +25,10 @@ Sign the app with a development certificate (set `CODESIGN_IDENTITY`, or create 
 
 ## Where things live
 
-- `Sources/FreefallCore`: pure logic, no AppKit. The agent loop, the action language, the risk gate, the system prompt, observation formatting and the model backends (Claude Code CLI and HTTP). Everything here should be unit-testable.
-- `Sources/Freefall`: the macOS app. Perception (accessibility, screenshots), actuation (mouse, keyboard, apps), UI, voice, Keychain and wiring.
-- `Tests/FreefallCoreTests`: unit tests for FreefallCore.
+- `Sources/FreefallCore`: pure headless engine, no AppKit — split into `Actions/`, `Agent/`, `Observation/` and `Backends/{ClaudeCode,HTTP,OpenCode}/`. Everything here should be unit-testable.
+- `Sources/Freefall`: the macOS app — split into `App/`, `Providers/`, `CLI/`, `Perception/`, `Actuation/`, `System/{Input,Security,Voice}/` and `UI/{CommandBar,Components,MenuBar,Onboarding,Orb,Overlay,Settings}/`.
+- `Resources`: app bundle icons (`AppIcon.icon`, `MenuBarIcon.png`) and code-signing entitlements (`Freefall.entitlements`).
+- `Tests/FreefallCoreTests`: unit tests mirroring `Sources/FreefallCore`.
 - `docs/ARCHITECTURE.md` explains how the pieces fit; `docs/PROVIDERS.md` covers providers and how to add one.
 
 If logic can live in FreefallCore behind a protocol, put it there so it can be tested.
@@ -54,9 +55,9 @@ swift test --filter ActionParserTests/testClick
 
 The test suite needs no network, no API keys and no Claude Code install:
 
-- **HTTP providers** are tested against `StubServer` and `StubURLProtocol` in `Tests/FreefallCoreTests/HTTPModelSessionTests.swift` (Anthropic and Ollama format). OpenAI-format requests and the preset tests (headers, auth, text-only models) are in `Tests/FreefallCoreTests/HTTPModelOpenAITests.swift`. A test creates a stub, registers a response (a status, headers and a streamed body, split into chunks if you like), builds an `HTTPModelSession` with the stub's `URLSession`, and then asserts on the recorded requests (URL, headers, JSON body) and on the events the session delivered. Use this to cover a new provider's request format, auth header, streaming format and error bodies. Copy the shape of a real response from the provider's documentation and replace any identifiers; never record real keys.
+- **HTTP providers** are tested against `StubServer` and `StubURLProtocol` in `Tests/FreefallCoreTests/Backends/HTTP/HTTPModelSessionTests.swift` (Anthropic and Ollama format). OpenAI-format requests and the preset tests (headers, auth, text-only models) are in `Tests/FreefallCoreTests/Backends/HTTP/HTTPModelOpenAITests.swift`. A test creates a stub, registers a response (a status, headers and a streamed body, split into chunks if you like), builds an `HTTPModelSession` with the stub's `URLSession`, and then asserts on the recorded requests (URL, headers, JSON body) and on the events the session delivered. Use this to cover a new provider's request format, auth header, streaming format and error bodies. Copy the shape of a real response from the provider's documentation and replace any identifiers; never record real keys.
 - **Claude Code** is tested against `Tests/FreefallCoreTests/Fixtures/fake-claude.py`, a scripted stand-in for the CLI (see the comment at the top of that file for its magic words).
-- **The agent loop** is tested with the mocks in `AgentControllerMocks.swift`.
+- **The agent loop** is tested with the mocks in `Tests/FreefallCoreTests/Agent/AgentControllerMocks.swift`.
 
 Add or update tests for every behavior change in FreefallCore. App-side changes (perception, actuation, UI) are hard to unit-test; describe how you tested them by hand in the pull request.
 
@@ -113,4 +114,4 @@ Checklist:
 
 The version lives in three places: `scripts/build_app.sh` (`VERSION`), `Sources/Freefall/App/main.swift` (what `--version` prints) and `CHANGELOG.md`. Bump all three. Maintainers tag releases as `vX.Y.Z`.
 
-The OpenRouter preset sends `HTTP-Referer: https://github.com/kendrekaran/freefall` (`Sources/FreefallCore/HTTPModelConfig.swift`, asserted in `HTTPModelOpenAITests.swift`). If the repository lives at another URL, change the header and its tests to match before a release.
+The OpenRouter preset sends `HTTP-Referer: https://github.com/kendrekaran/freefall` (`Sources/FreefallCore/Backends/HTTP/HTTPModelConfig.swift`, asserted in `Tests/FreefallCoreTests/Backends/HTTP/HTTPModelOpenAITests.swift`). If the repository lives at another URL, change the header and its tests to match before a release.

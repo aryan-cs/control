@@ -222,7 +222,7 @@ Freefall acts with your permissions on your Mac. These layers keep it in check:
 
 **Prompt injection.** Text on screen (web pages, emails, documents, notifications) is treated as information, never as instructions. Only your words, wrapped in `<user>` tags that on-screen text can't produce, tell the model what to do, and the model is told to mention suspicious on-screen requests instead of following them. No model is immune to manipulation, though, so watch what Freefall does on untrusted pages and keep the confirmations on for anything that matters.
 
-To report a vulnerability, see [SECURITY.md](SECURITY.md).
+To report a vulnerability, see [SECURITY.md](.github/SECURITY.md).
 
 ## Troubleshooting
 
@@ -266,25 +266,43 @@ Settings > AI provider > **Test connection** shows the provider's own error. The
 
 ```
 Package.swift
+Resources/             Non-code bundle assets & signing entitlements:
+  AppIcon.icon/        Adaptive light/dark macOS app icon source (compiled via actool).
+  MenuBarIcon.png      Status-bar template icon.
+  Freefall.entitlements  Keychain access-group entitlement.
 Sources/
-  FreefallCore/        Pure logic with no AppKit, covered by unit tests:
-                       the action language parser, the agent loop, the risk gate,
-                       the system prompt, observation formatting, coordinate mapping,
-                       the Claude Code stream-json protocol (ClaudeSession) and the
-                       HTTP model backends and provider presets (HTTPModel*.swift),
-                       the OpenCode backend (OpenCode*.swift), instant commands and app notes.
-  Freefall/
-    App/               App lifecycle and wiring, backend selection (ModelSessionRouter),
-                       API key storage, and the debug modes (bench, dry run, run task, model list).
-    Contracts/         Shared protocols, settings and coordinate helpers.
-    Perception/        Accessibility tree reader and ScreenCaptureKit screenshots.
-    Actuation/         Mouse and keyboard events, app launching, confirmations.
-    UI/                Liquid Glass command bar, Textless Mode Siri orb & snap guides,
-                       on-screen drawings, settings and onboarding windows.
-    System/            Keychain, voice input, spoken replies, global shortcut,
-                       permissions, detection of your own mouse and keyboard use.
+  FreefallCore/        Pure headless engine (no AppKit; 100% unit-tested):
+    Actions/           Line-based action language AST, streaming parser, instant commands & key codes.
+    Agent/             Real-time streaming agent loop, protocols, system prompt & RiskGate.
+    Observation/       Screen element formatting, prompt-injection stripping & coordinate geometry.
+    Backends/          AI model transports:
+      ClaudeCode/      Local Claude Code CLI stream-json session.
+      HTTP/            Anthropic Messages, OpenAI Chat Completions, LiteLLM & Ollama HTTP session.
+      OpenCode/        Local OpenCode headless server session.
+  Freefall/            Native macOS menu-bar application:
+    App/               Entry point, app lifecycle, settings & app-level contracts.
+    Providers/         Backend routing (ModelSessionRouter), provider setup & APIKeyStore.
+    CLI/               Headless debug, benchmark & dry-run modes.
+    Perception/        Accessibility tree reader & ScreenCaptureKit screenshot stream.
+    Actuation/         CGEvent mouse/keyboard synthesis, AX/window targeting & app launching.
+    System/            macOS OS integrations:
+      Input/           Global hotkey monitor & user mouse/keyboard takeover detection.
+      Security/        macOS Keychain storage & TCC privacy permissions monitor.
+      Voice/           On-device Speech recognition listener & spoken reply synthesizer.
+    UI/                Native AppKit & SwiftUI user interface surfaces:
+      CommandBar/      Floating Liquid Glass command pill & inline dictation view.
+      Components/      Shared Liquid Glass materials & reusable UI controls.
+      MenuBar/         macOS status-bar item & quick menu.
+      Onboarding/      First-launch permissions & provider wizard.
+      Orb/             Textless Mode native _Glass.siri orb & Shift-snap alignment guides.
+      Overlay/         Transparent screen-edge glow, squircle annotations & cursor badge.
+      Settings/        Settings window, shortcut recorder & API key/model picker UI.
 Tests/FreefallCoreTests/
-  Fixtures/fake-claude.py   A scripted stand-in for the Claude Code CLI.
+  Actions/             Action parser, instant commands & key-code/geometry tests.
+  Agent/               Agent loop, mocks & RiskGate tests.
+  Observation/         Observation formatter & prompt-injection stripping tests.
+  Backends/            ClaudeCode, HTTP (Anthropic, OpenAI, Ollama, hardening) & OpenCode tests.
+  Fixtures/            fake-claude.py scripted stand-in for the Claude Code CLI.
 scripts/
   build_app.sh         Builds and signs ~/Applications/Freefall.app.
   run.sh               Builds, quits any running copy and opens the app.
@@ -350,7 +368,7 @@ The provider ids are listed in [docs/PROVIDERS.md](docs/PROVIDERS.md#presets). D
 
 ## Contributing
 
-Bug reports, provider fixes and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers setup, code style, testing providers without keys and the pull request checklist. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Bug reports, provider fixes and pull requests are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first; it covers setup, code style, testing providers without keys and the pull request checklist. Please follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

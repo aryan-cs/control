@@ -18,12 +18,12 @@ This page explains how Freefall turns an instruction into clicks, where the time
 
 The code is split into two targets:
 
-- **FreefallCore** (`Sources/FreefallCore`) is pure logic with no AppKit: the agent loop, the action language parser, the risk gate, the system prompt, observation formatting, coordinate mapping and both model backends. It talks to the rest of the app through protocols (`Sources/FreefallCore/Protocols.swift`) and is covered by unit tests.
-- **Freefall** (`Sources/Freefall`) is the macOS app: perception, actuation, UI, voice, the Keychain and the wiring in `App/AppDelegate.swift`.
+- **FreefallCore** (`Sources/FreefallCore`) is pure logic with no AppKit, organized into `Actions/`, `Agent/`, `Observation/` and `Backends/{ClaudeCode,HTTP,OpenCode}/`. It talks to the rest of the app through protocols (`Sources/FreefallCore/Agent/Protocols.swift`) and is covered by unit tests.
+- **Freefall** (`Sources/Freefall`) is the macOS app, organized into `App/`, `Providers/`, `CLI/`, `Perception/`, `Actuation/`, `System/{Input,Security,Voice}/` and `UI/{CommandBar,Components,MenuBar,Onboarding,Orb,Overlay,Settings}/`.
 
 ## The agent loop
 
-`AgentController` (`Sources/FreefallCore/AgentController.swift`) runs on the main actor:
+`AgentController` (`Sources/FreefallCore/Agent/AgentController.swift`) runs on the main actor:
 
 1. **Observe.** Ask `Perceiving` for a `ScreenObservation` of the frontmost app.
 2. **Send.** Format it as a `<screen>` block, add your words inside `<user>` tags (`TurnMessage` in `SystemPrompt.swift`) and send it to the session, with a screenshot if one is needed.
@@ -67,14 +67,14 @@ Unknown or malformed lines are reported back to the model in the next turn inste
 - Mouse and keyboard input are posted as `CGEvent`s (`InputController.swift`). The pointer glides to its target at the configured mouse speed, and key names are mapped through the current keyboard layout.
 - `set` clicks the field, selects its contents and types the new text, checking first whether the field that got focus is a password field.
 - `open` launches or activates apps and opens URLs (`AppLauncher.swift`).
-- Drawings go to a transparent overlay window (`UI/OverlayController.swift`). Freefall's own windows are invisible to perception and let clicks pass through, so they never get in the model's way.
-- When you move the mouse or type, `UserActivityMonitor` pauses the executor; when you stop, it resumes and the model is told the screen may have changed.
+- Drawings go to a transparent overlay window (`Sources/Freefall/UI/Overlay/OverlayController.swift`). Freefall's own windows are invisible to perception and let clicks pass through, so they never get in the model's way.
+- When you move the mouse or type, `UserActivityMonitor` (`Sources/Freefall/System/Input/UserActivityMonitor.swift`) pauses the executor; when you stop, it resumes and the model is told the screen may have changed.
 
 ## Sessions and backends
 
-`AgentController` talks to one `ClaudeSessioning`. The app gives it a `ModelSessionRouter` (`Sources/Freefall/App/ModelSessionRouter.swift`), which forwards to the backend of the selected model and creates only the backend in use. Model ids without a provider prefix (`haiku`, `sonnet`, `opus`) go to Claude Code; ids of the form `<preset>/<model>` go to the HTTP backend with that preset.
+`AgentController` talks to one `ClaudeSessioning`. The app gives it a `ModelSessionRouter` (`Sources/Freefall/Providers/ModelSessionRouter.swift`), which forwards to the backend of the selected model and creates only the backend in use. Model ids without a provider prefix (`haiku`, `sonnet`, `opus`) go to Claude Code; ids of the form `<preset>/<model>` go to the HTTP backend with that preset.
 
-**ClaudeSession** (`ClaudeSession.swift`, `ClaudeStream.swift`, `ClaudeCLI.swift`) runs the local Claude Code CLI as a long-lived process:
+**ClaudeSession** (`Sources/FreefallCore/Backends/ClaudeCode/`) runs the local Claude Code CLI as a long-lived process:
 
 ```
 claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages
@@ -84,7 +84,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 
 Built-in tools, MCP servers, plugins, slash commands and `CLAUDE.md` files are all off, so the model does nothing but write commands. A second process is kept warm as a standby, so a new conversation never waits for a cold start.
 
-**HTTPModelSession** (`HTTPModelSession.swift`, `HTTPModelWire.swift`, `HTTPModelErrors.swift`, `HTTPModelConfig.swift`) speaks HTTP to API providers and local servers. It behaves exactly like the CLI process from the agent loop's point of view: every `send` produces one result, sends queue in order, `interrupt` aborts the running turn. It:
+**HTTPModelSession** (`Sources/FreefallCore/Backends/HTTP/`) speaks HTTP to API providers and local servers. It behaves exactly like the CLI process from the agent loop's point of view: every `send` produces one result, sends queue in order, `interrupt` aborts the running turn. It:
 
 - keeps the conversation history itself, keeping only the newest screenshot, compacting older screens and dropping the oldest turns to stay inside a token budget;
 - sends the system prompt plus one example exchange that keeps models in the command format;
@@ -92,9 +92,9 @@ Built-in tools, MCP servers, plugins, slash commands and `CLAUDE.md` files are a
 - asks the model not to think, and falls back if the server rejects that;
 - turns provider errors (Anthropic, OpenAI, Ollama and MiniMax shapes) into short, actionable messages that never contain the key.
 
-**OpenCodeSession** (`OpenCodeSession.swift`, `OpenCodeEvents.swift`, `OpenCodeCLI.swift`) has the same contract but runs a local `opencode serve` process with an isolated configuration and an agent whose only tool, `read`, must ask for permission; Freefall rejects every request, so no tool runs (OpenCode's free models refuse requests with no tools at all). A turn is one `prompt_async` call; `OpenCodeTurnReader` turns the server's event stream (message and part updates, text deltas, session status, tool permission requests) into text, usage, the end of the turn and permission requests, which `OpenCodeSession` rejects through `POST /permission/{id}/reply`. A "retry" status (rate limit) fails the turn at once.
+**OpenCodeSession** (`Sources/FreefallCore/Backends/OpenCode/`) has the same contract but runs a local `opencode serve` process with an isolated configuration and an agent whose only tool, `read`, must ask for permission; Freefall rejects every request, so no tool runs (OpenCode's free models refuse requests with no tools at all). A turn is one `prompt_async` call; `OpenCodeTurnReader` turns the server's event stream (message and part updates, text deltas, session status, tool permission requests) into text, usage, the end of the turn and permission requests, which `OpenCodeSession` rejects through `POST /permission/{id}/reply`. A "retry" status (rate limit) fails the turn at once.
 
-The provider list lives in `ModelPreset` in `HTTPModelConfig.swift`; see [PROVIDERS.md](PROVIDERS.md).
+The provider list lives in `ModelPreset` in `Sources/FreefallCore/Backends/HTTP/HTTPModelConfig.swift`; see [PROVIDERS.md](PROVIDERS.md).
 
 ## Safety layers
 

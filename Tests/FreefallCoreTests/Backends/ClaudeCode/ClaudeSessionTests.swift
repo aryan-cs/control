@@ -7,6 +7,8 @@ final class ClaudeSessionTests: XCTestCase {
 
     private static let fakeCLI = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
         .appendingPathComponent("Fixtures/fake-claude.py").path
 
     private var session: ClaudeSession!

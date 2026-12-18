@@ -20,6 +20,7 @@ All notable changes to Freefall are listed here. The format follows [Keep a Chan
 
 ### Changed
 
+- **MECE Codebase Layout**: reorganized `Sources/FreefallCore` (`Actions/`, `Agent/`, `Observation/`, `Backends/{ClaudeCode,HTTP,OpenCode}/`), `Sources/Freefall` (`App/`, `Providers/`, `CLI/`, `Perception/`, `Actuation/`, `System/{Input,Security,Voice}/`, `UI/{CommandBar,Components,MenuBar,Onboarding,Orb,Overlay,Settings}/`), `Tests/FreefallCoreTests` (mirroring `FreefallCore`), `Resources/` (icons & entitlements), and `.github/` (CI targeting `master` + governance docs).
 - The risk gate also asks before OK or Yes in a warning dialog, Return or Space on a focused Send or Delete button, dragging onto the Trash, and typing destructive shell commands.
 - Before a click, the target is checked again: a changed role, a label that became risky, or a covering window or dialog cancels the click.
 
