@@ -1,7 +1,7 @@
 import AppKit
 
 if CommandLine.arguments.contains("--version") {
-    print("Freefall 0.1.0")
+    print("Freefall 3.0.0")
     exit(0)
 }
 

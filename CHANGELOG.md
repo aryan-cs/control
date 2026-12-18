@@ -2,7 +2,7 @@
 
 All notable changes to Freefall are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Checkpoint 3 - 2026-12-18
+## 3.0.0 - 2026-12-18
 
 ### Added
 

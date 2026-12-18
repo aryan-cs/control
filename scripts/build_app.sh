@@ -12,8 +12,8 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 APP_NAME="Freefall"
 BUNDLE_ID="app.freefall.mac"
-VERSION="0.1.0"
-BUILD_NUMBER="1"
+VERSION="3.0.0"
+BUILD_NUMBER="3"
 
 BUILD_DIR="$ROOT/build"
 ICON_SOURCE="$ROOT/Resources/AppIcon.icon"
