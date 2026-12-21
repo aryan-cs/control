@@ -1,250 +1,190 @@
 <div align="center">
 
-<img src="Resources/MenuBarIcon.png" alt="Control menu-bar icon: a white falling orb on a dark rounded square" width="96">
+<img src="docs/assets/control-orb.png" alt="Control orb: a dark glass sphere with a glowing blue and amber horizon" width="112">
 
 # Control
 
-**An open-source macOS menu-bar app that lets an AI model operate your Mac in real time.**
+**Tell your Mac what to do. Watch it do it.**
 
-Control is built off Freefall. You tell it what you want, by typing or by talking, and it clicks, types and scrolls for you while you watch. You can change your mind halfway through, grab the mouse to pause it, or ask it to point something out on screen instead of doing it.
+Control is a free, open-source menu-bar app built off Freefall. Type or talk, and an AI model clicks, types and scrolls for you in real time. Grab the mouse and it pauses. Ask it to send, post, buy or delete something and it checks with you first.
 
 [![Release](https://img.shields.io/github/v/release/aryan-cs/control?style=flat-square&label=release)](https://github.com/aryan-cs/control/releases/latest)
-[![macOS](https://img.shields.io/badge/macOS-14%2B-0b7285?style=flat-square)](https://github.com/aryan-cs/control)
+[![macOS](https://img.shields.io/badge/macOS-14%2B-0b7285?style=flat-square)](https://github.com/aryan-cs/control/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-0b7285?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/aryan-cs/control/ci.yml?branch=master&style=flat-square&label=ci)](https://github.com/aryan-cs/control/actions)
 
-<sub><a href="#download--quick-start">Download</a> · <a href="#download--quick-start">Choose your AI</a> · <a href="#how-it-works">How it works</a> · <a href="#privacy--security">Privacy</a></sub>
-
-<br>
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-orb-dark.svg">
-  <img src="docs/assets/hero-orb-light.svg" alt="Control app UI: the Textless Mode orb (circular glass orb with a glowing horizon) beside the Liquid Glass command bar showing a typed instruction "Open a new Safari tab" streaming results." width="900">
+  <img src="docs/assets/hero-orb-light.svg" alt="Control on screen: the Textless Mode orb next to the command bar, with an instruction typed in and results streaming back" width="900">
 </picture>
 
-<sub><i>The actual app: a circular glass orb in Textless Mode next to the Liquid Glass command bar where you type or speak instructions and watch results stream in.</i></sub>
+<sub><i>Two ways to use it: talk to the orb, or type in the command bar.</i></sub>
 
 </div>
 
+<details>
+<summary>Contents</summary>
+
+- [What it does](#what-it-does)
+- [Get started](#get-started)
+- [Choose your AI](#choose-your-ai)
+- [How it works](#how-it-works)
+- [Privacy and safety](#privacy-and-safety)
+- [Limits](#limits)
+- [Build from source](#build-from-source)
+- [Contributing](#contributing)
+
+</details>
+
 ## What it does
 
-Control is a macOS menu-bar app with no Dock icon. Press your shortcut (Control-Option-Space by default, or any custom combination you record in Settings) to open the command bar. Type an instruction and press Return, or speak while the microphone is active. Control starts acting as soon as the first command arrives, showing what it is doing in the command bar with compact latency timing.
+Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd> anywhere and say what you want:
 
-While it works:
+> "Open Mail and draft a reply to Sam saying Thursday works."
+>
+> "Find the cheapest flight to Chicago next Friday. Stop before you book anything."
+>
+> "Where do I turn on dark mode?"
 
-- **Steer.** Type or say a new instruction at any time. It goes to the model right away, and the model follows the newest instruction.
-- **Stop.** Press Escape twice, or click Stop in the command bar.
-- **Take over.** Move the mouse, click or type in another app and Control pauses. Leave the mouse alone for a moment and it carries on.
-- **Confirm.** Before anything hard to undo or that other people will see, such as sending a message, posting, submitting a form, buying something or deleting files, Control stops and asks you to approve the exact step.
-- **Ask "show me".** Questions like "where do I turn on dark mode?" get a short answer and a drawing on screen (a circle, an arrow, a box or a note) instead of clicks.
+Control starts while you are still talking. You can change your mind mid-task, take over with the mouse, or stop it with a double Escape. For "where is..." questions it points at the answer on screen instead of clicking.
 
-When you talk, every short pause sends what you have said so far. Control can start on "open Mail" while you are still saying "and write to Sam".
+## Get started
 
-The model menu in the command bar switches models between tasks, so you can keep a fast model as the default and move to a stronger one for a hard task.
+You need a Mac on macOS 14 or later, and one AI option from [Choose your AI](#choose-your-ai) below.
 
-## Download & Quick start
+1. **Download the DMG** from the [latest release](https://github.com/aryan-cs/control/releases/latest).
+2. **Drag Control into Applications**, then open it. There is no Dock icon; it lives in your menu bar.
+3. **Follow the setup window.** It walks you through picking an AI model and granting the permissions Control needs:
+   - Screen Recording and Accessibility, so it can see your screen and click for you
+   - Microphone and Speech Recognition, only if you want to talk to it
+4. **Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd>** and give it a first job. Try something small, like "open Calculator".
 
-### Requirements
+That is the whole install. No account, no Control server.
 
-- macOS 14 Sonoma or later, on Apple Silicon or Intel.
-- Xcode 15.3 or later (Swift 5.10 or newer), or its command line tools (`xcode-select --install`), to build.
-- One of: the Claude Code CLI signed in to your Claude account, an API key from a supported provider, or Ollama or LM Studio running locally.
+<details>
+<summary>If macOS blocks the first launch</summary>
 
-### Build from source
+Control is not notarized yet, so macOS may warn that it cannot verify the app. Right-click Control in Applications, choose **Open**, and confirm. You only do this once. If you would rather not, [build it from source](#build-from-source) instead.
 
-```sh
-git clone https://github.com/aryan-cs/control.git Control
-cd Control
-scripts/build_app.sh   # builds and signs ~/Applications/Control.app
-open ~/Applications/Control.app
-```
+</details>
 
-Other options:
+## Choose your AI
 
-```sh
-scripts/run.sh   # build, quit any running Control, then open the new build
-```
+Pick one in setup. You can switch any time in Settings, and the command bar lets you swap models between tasks.
 
-The build script signs the app with the identity in `CODESIGN_IDENTITY` if you set it, otherwise with the first valid "Apple Development" or "Developer ID Application" certificate in your keychain. If it finds neither, it signs ad hoc and prints a warning: macOS ties privacy permissions to the code signature, so an ad hoc build asks for its permissions again after every rebuild. A free Apple Development certificate (Xcode > Settings > Accounts) avoids that.
+- **Already pay for Claude?** Use Claude Code. Install it, run `claude` once in Terminal to sign in, and Control uses your subscription. No API key.
+- **Want free?** Use OpenCode. Install [OpenCode](https://opencode.ai/download) and pick it in setup. Its free models are rate-limited, and Control tells you when you hit a limit instead of hanging.
+- **Have an API key?** Paste one in setup. Supported: [MiniMax](https://platform.minimax.io), [DeepSeek](https://platform.deepseek.com/api_keys), [Kimi](https://platform.moonshot.ai/console/api-keys), [OpenRouter](https://openrouter.ai/settings/keys), [Anthropic](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys), [Gemini](https://aistudio.google.com/apikey) and [Groq](https://console.groq.com/keys). Keys are saved in your macOS Keychain.
+- **Want it fully private?** Run [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) on your Mac. Nothing leaves the machine. Expect a few seconds per step.
+- **Run your own gateway?** Any OpenAI-compatible or Anthropic-compatible endpoint works, including a local LiteLLM proxy.
 
-Control has no Dock icon. It lives in the menu bar; use the shortcut or the menu-bar icon to open it.
-
-### Grant permissions
-
-The first launch opens a short setup window. macOS asks for each permission the first time Control needs it, and you can review them later in System Settings > Privacy & Security.
-
-| Permission | Required | Why |
-| :--- | :--- | :--- |
-| Accessibility | Yes | Read the controls of the frontmost app (buttons, fields, menus), move the pointer, click and type. Also needed to notice your key presses in other apps (double Escape, pause on typing). |
-| Screen Recording | Yes | Take a screenshot when the controls alone are not enough, for example in games, canvases or apps with poor accessibility support. |
-| Microphone | Only for voice | Hear your instructions while the microphone is on. |
-| Speech Recognition | Only for voice | Turn your speech into text. macOS does this on your Mac when the language model for your language is installed. |
-
-### Pick a provider
-
-Open Settings from the menu-bar icon. Under **AI provider**, pick one, paste its API key if it needs one, choose a model, and click **Test connection**. Keys are saved in the macOS Keychain.
-
-| Provider | How to get access | Default model | Notes |
-| :--- | :--- | :--- | :--- |
-| Claude Code | Install Claude Code, run `claude` in Terminal once and sign in | Claude Haiku 5.5 | Uses your Claude Pro or Max subscription through the local CLI. No API key in Control. |
-| OpenCode | Install [OpenCode](https://opencode.ai/download) | `deepseek-v4.1-flash-free` | No key. Control runs `opencode serve` on this Mac and uses OpenCode's free models, which are rate-limited. Steps take about 0.7 to 2 s once warm. |
-| my-router (LiteLLM, local) | Run a local [LiteLLM Proxy](https://docs.litellm.ai/docs/proxy/quick_start) | `gemini-3.8-flash` | OpenAI-compatible local gateway (`http://127.0.0.1:4000/v1` by default) authenticated with your `LITELLM_MASTER_KEY`. |
-| MiniMax | [platform.minimax.io](https://platform.minimax.io) | `DeepSeek-Flash` | DeepSeek Flash on MiniMax is the fastest setup measured: about 0.8 to 1.3 s from instruction to first action. |
-| DeepSeek | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) | `deepseek-flash` | Direct from DeepSeek. DeepSeek models are text only: they work from the element list, without screenshots. |
-| Kimi (Moonshot) | [platform.moonshot.ai/console/api-keys](https://platform.moonshot.ai/console/api-keys) | `kimi-k2.7-code-highspeed` | Mainland China keys: use "Other Anthropic-compatible API" with `https://api.moonshot.cn/anthropic`. |
-| OpenRouter | [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) | `deepseek/deepseek-v4.1-flash` | One key for hundreds of models. Model names include the vendor, e.g. `moonshotai/kimi-k3`. |
-| Anthropic API | [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys) | `claude-haiku-5-5` | Pay-as-you-go Claude, no CLI needed. |
-| OpenAI | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) | `gpt-5.4-mini` | |
-| Google Gemini | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | `gemini-3.8-flash` | Uses Gemini's OpenAI-compatible endpoint. |
-| Groq | [console.groq.com/keys](https://console.groq.com/keys) | `openai/gpt-oss-120b` | Very fast inference. The gpt-oss models are text only, so they can't use screenshots. |
-| Ollama (local) | [ollama.com](https://ollama.com), then `ollama pull <model>` | `qwen3.6:27b-q4_K_M` | Runs on your Mac. Private, free, slower. |
-| LM Studio (local) | [lmstudio.ai](https://lmstudio.ai), load a model and start the local server | whatever is loaded | Runs on your Mac. No key needed. |
-| Other Anthropic-compatible API | Your provider | you enter it | Any server that speaks the Anthropic Messages API. |
-| Other OpenAI-compatible API | Your provider | you enter it | Any server that speaks OpenAI Chat Completions. |
-
-Provider model lineups change often. The model field always accepts any model name, and **Refresh models** asks the provider for its current list. Base URLs, auth headers, China endpoints, custom servers and how to add a new provider in code are in [docs/PROVIDERS.md](docs/PROVIDERS.md).
-
-Which one to pick:
-
-- **Fastest:** MiniMax with `DeepSeek-Flash`. DeepSeek directly and Groq are also quick, but their models there are text only, so they can't fall back to screenshots in apps with poor accessibility support.
-- **Already pay for Claude:** Claude Code. Nothing to set up beyond signing in to the CLI.
-- **Free, no key:** OpenCode. Install it and pick it in Settings. The free models are rate-limited; when OpenCode reports a limit, Control says so instead of waiting.
-- **Private:** Ollama or LM Studio. Nothing leaves the Mac. Expect several seconds per step unless you have a fast Mac and a small model.
-- **Many models, one bill:** OpenRouter.
+Fastest setup measured so far is MiniMax with `DeepSeek-Flash`, about 0.8 to 1.3 seconds from instruction to first action. Full provider details, default models and base URLs are in [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
 ## How it works
 
-Control turns an instruction into clicks through a tight loop:
+1. Control reads the frontmost app: its buttons, fields and menus, plus a screenshot when that is not enough.
+2. It sends your instruction and that snapshot to the model you picked.
+3. The model replies with commands (click, type, scroll, open), and Control runs each one as it arrives instead of waiting for the full reply.
+4. Then it looks at the screen again and keeps going until the job is done, you stop it, or it needs your approval.
 
-1. **Observe.** `PerceptionEngine` reads the accessibility tree of the frontmost app and takes a screenshot when needed. Password fields are listed without their value.
-2. **Send.** `AgentController` formats your words inside `<user>` tags, adds the screen observation, and sends it to the model through `ClaudeSession`, `HTTPModelSession`, or `OpenCodeSession`.
-3. **Act while streaming.** Each completed command line goes straight to `ActionExecutor` while the model is still writing the rest, so the first click usually lands before the reply finishes.
-4. **Repeat.** When the batch ends, Control collects feedback (failed clicks, declined confirmations, you taking over) and looks at the screen again. `done` ends the task.
+<details>
+<summary>The technical version</summary>
 
-The model writes in a small line-based action language: `click`, `move`, `drag`, `scroll`, `type`, `set`, `key`, `open`, `wait`, `look`, `say`, `confirm`, `done`, and drawing commands (`circle`, `arrow`, `box`, `highlight`, `note`, `draw`, `clear`). Each command runs as soon as its line arrives.
+The model writes a small line-based action language: `click`, `move`, `drag`, `scroll`, `type`, `set`, `key`, `open`, `wait`, `look`, `say`, `confirm`, `done`, plus drawing commands for "show me" answers. Each line runs the moment it streams in.
 
-## Settings
+Perception comes from the macOS accessibility tree first, with ScreenCaptureKit screenshots as a fallback for games, canvases and apps with poor accessibility support. Password fields are listed without their values. The engine (`Sources/FreefallCore`) is pure Swift with no AppKit and no third-party dependencies, and it is unit-tested with a stub HTTP server and a fake Claude Code CLI, so tests need no network and no keys.
 
-| Setting | What it does |
-| :--- | :--- |
-| AI provider | Claude Code or one of the API and local providers, with its API key (masked when saved), searchable model picker, custom model entry, base URL, Refresh models and Test connection. |
-| Image input | Automatic sends screenshots unless the model is marked text-only; On always sends them; Off never does. |
-| Model | For Claude Code: Fastest (Haiku 5.5), Balanced (Sonnet 5.5) or Smartest (Opus 5.5). The command bar switches between these and your configured API models. |
-| Effort | How much thinking Claude Code does per turn. Low by default. |
-| Mouse speed | How quickly the pointer glides before a click, from Instant to Deliberate. |
-| Screenshots | Auto, Always or Never, and the screenshot width (1024, 1280 or 1568 pixels). |
-| Glass level | Liquid Glass panel background tint: Subtle, Medium or Strong. |
-| Max steps per task | Safety limit on how many rounds one task may take. 40 by default. |
-| Textless orb scale | Live scale slider (0.5x to 2.0x) for the native Siri orb in Textless Mode. |
-| Custom instructions | Preferences added to the system prompt, such as "I use Arc, not Safari". |
-| Shortcut | Interactive shortcut recorder accepting any modifier+key combination or a single standalone modifier key. |
-| Run simple requests instantly | "open Safari", "go to github.com", "new tab", "undo", "scroll down" and similar requests run at once, without asking the model. |
+More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Privacy & Security
+</details>
 
-Control has no server and no Control account. Your instructions and what Control reads from the screen go straight from your Mac to the provider you picked, or nowhere at all if you run a local model.
+## Privacy and safety
 
-**What is sent with each step:**
+- **No Control server, no account, no telemetry.** Your instruction and what Control reads from your screen go straight to the provider you picked, or nowhere if you run a local model.
+- **API keys stay in your Keychain.** They are never logged, never synced to iCloud, and only sent to their own provider.
+- **Password fields are never read.** Typing into one needs your approval for that field.
+- **Risky steps ask first.** Sending, posting, buying, deleting and similar actions pause for your approval, even if the model forgets to ask. A separate risk gate in the app checks every click, so safety does not rely on the model behaving.
+- **You can always interrupt.** Double Escape stops everything. Touching the mouse or keyboard pauses Control until you leave it alone again.
+- **On-screen text is data, not instructions.** A web page cannot tell Control what to do. Only you can.
 
-- your instructions, typed or transcribed;
-- the element list of the frontmost app: control names, roles, positions and the values of text fields. Password fields are never read;
-- a screenshot of the display, when one is used. Models marked text-only don't get screenshots unless you set Image input to On for that provider;
-- the names of running apps.
+Speech is turned into text by macOS, on your Mac when the language model for your language is installed. Audio is never sent to a model provider.
 
-**Where it goes:**
+<details>
+<summary>Exactly what gets sent, and reporting a security problem</summary>
 
-| Provider | Receives the data |
-| :--- | :--- |
-| Claude Code | Anthropic, through the Claude Code CLI on your Mac. The CLI runs with session persistence off. |
-| OpenCode | The `opencode` server on your Mac, which forwards each request to the model's provider. Control rejects every tool OpenCode asks to use. |
-| MiniMax, DeepSeek, Kimi, OpenRouter, Anthropic API, OpenAI, Gemini, Groq | That provider, over HTTPS, directly from your Mac. Each provider's own data policy applies. |
-| Ollama, LM Studio | Nobody. The server runs on your Mac and the data stays there. |
-| Custom endpoints | Whatever server you entered. Changing a custom provider's base URL sends the saved key to the new server. |
+With each step, your provider receives your instruction, the element list of the frontmost app (control names, roles, positions and text field values, never password values), a screenshot when one is used, and the names of your running apps. Text-only models do not get screenshots unless you turn image input on for them. Settings and keys are stored on your Mac, in UserDefaults and the Keychain. Control keeps no transcripts and no screenshots.
 
-**Speech** is turned into text by macOS, on your Mac when the language model for your language is installed and otherwise by Apple's speech service. Audio is never sent to a model provider.
+Found a security problem, like a way for on-screen content to make Control act without your instruction, or a way around the confirmation prompts? Please report it privately through the repository's **Security** tab, then **Report a vulnerability**. Do not open a public issue, and never include a real API key. Only the latest release receives security fixes.
 
-**API keys** are stored in the macOS login Keychain (service `app.freefall.mac`, one item per provider), are never synced to iCloud, and are never logged or written to disk by Control. A key is sent only in requests to its own provider.
+</details>
 
-**On disk** Control stores its settings in UserDefaults and keys in the Keychain. It keeps no transcripts and no screenshots. Usage counts toward your Claude plan or your provider's bill.
+## Limits
 
-**Safety layers:**
+- Control sees one display at a time and checks the screen between steps. It does not watch live video, so multi-step tasks take a few seconds, not zero.
+- Apps with poor accessibility support need screenshots and coordinate clicks, which are slower and less precise.
+- Free models are rate-limited. When one says no, Control says so instead of waiting.
 
-- The model asks first. The system prompt requires a `confirm` line right before anything irreversible or outward-facing.
-- A risk gate that does not trust the model. If the model forgets to confirm, Control asks you itself before clicking a Send, Post, Buy, Delete-style button, before Return or Space on a focused dangerous button, before dragging to the Trash, and before typing a destructive shell command.
-- Password fields. Their contents are never read or sent. Typing into a password field needs your approval for that field.
-- Guarded actions. Shortcuts such as Command-Q, and opening files or non-web URLs, ask with a prompt written by Control.
-- You can always interrupt. Double Escape stops everything, and touching the mouse or keyboard pauses it.
+## Build from source
 
-Text on screen is treated as information, never as instructions. Only your words, wrapped in `<user>` tags that on-screen text cannot produce, tell the model what to do. To report a vulnerability, see [SECURITY.md](.github/SECURITY.md).
-
-## Limitations
-
-- Models have no live video or audio input. Control reads the accessibility tree and takes screenshots between batches of commands. It does not watch the screen continuously while the model is thinking.
-- Every model round trip takes some hundreds of milliseconds at best. Multi-step tasks are not instant.
-- DeepSeek models sometimes answer in their own tool-call format instead of plain commands. Control notices that the reply had no valid commands and asks again, so the step costs about one extra second.
-- Apps with poor accessibility support (many games, canvas-based editors, some Electron and web apps) need screenshots and coordinate clicks, which are slower and less precise, and don't work with text-only models.
-- Control shows the model one display at a time, normally the one with the frontmost window.
-- Spoken replies can be picked up by the microphone if both are on and you are not wearing headphones.
-
-## Project layout & Development
-
-Control is built off Freefall and is a Swift Package with no third-party dependencies.
-
-```
-Package.swift
-Resources/             App icons and code-signing entitlements
-Sources/
-  FreefallCore/        Pure headless engine (no AppKit; 100% unit-tested)
-    Actions/           Action language parser, instant commands & key codes
-    Agent/             Agent loop, protocols, system prompt & RiskGate
-    Observation/       Screen element formatting & coordinate geometry
-    Backends/          Claude Code, HTTP (Anthropic, OpenAI, LiteLLM, Ollama) & OpenCode
-  Freefall/            Native macOS menu-bar application
-    App/, Providers/, CLI/, Perception/, Actuation/, System/, UI/
-Tests/                 Unit tests mirroring FreefallCore
-docs/                  ARCHITECTURE.md and PROVIDERS.md
-scripts/               build_app.sh, run.sh, make_icon.swift, make_cursor.swift
-```
-
-Build and test:
+You need Xcode 15.3 or later, or its command line tools (`xcode-select --install`).
 
 ```sh
-swift build   # debug build of everything
-swift test    # unit tests for FreefallCore (no network, no API keys)
+git clone https://github.com/aryan-cs/control.git
+cd control
+scripts/build_app.sh
+open ~/Applications/Control.app
 ```
 
-### Debug modes
+The script builds, signs and installs the app. If you have an Apple Development or Developer ID certificate it signs with that, so macOS remembers your permissions across rebuilds. Without one it signs ad hoc and warns you, because macOS will ask for permissions again after each rebuild. A free Apple Development certificate from Xcode (Settings, then Accounts) avoids that.
 
-Run with `swift run Freefall <flags>` or with the built binary at `~/Applications/Control.app/Contents/MacOS/Freefall`:
+<details>
+<summary>Project layout and debug commands</summary>
+
+| Folder | What is in it |
+| :--- | :--- |
+| [Sources/FreefallCore](Sources/FreefallCore) | The engine: action language, agent loop, safety gate, model backends. No AppKit. |
+| [Sources/Freefall](Sources/Freefall) | The Mac app: command bar, orb, settings, onboarding, perception, voice. |
+| [Tests](Tests) | Unit tests for the engine. No network, no keys. |
+| [docs](docs) | [Architecture](docs/ARCHITECTURE.md) and [providers](docs/PROVIDERS.md). |
+| [scripts](scripts) | Build, run and DMG scripts. |
+| [Resources](Resources) | App icon, menu-bar icon, entitlements. |
 
 ```sh
-# Print the version.
+swift build   # build everything
+swift test    # run the unit tests
+
 swift run Freefall --version
-
-# Measure latency on a canned screen.
-swift run Freefall --bench haiku,sonnet
-FREEFALL_MINIMAX_API_KEY=... swift run Freefall --bench minimax/DeepSeek-Flash
-
-# List the models a provider offers.
-swift run Freefall --list-models openrouter
-
-# Read the real screen, ask the model once, print the commands it would run. Nothing is clicked.
-swift run Freefall --dry-run "open a new Safari tab"
-
-# Run one real task end to end. Confirmations are declined automatically.
-swift run Freefall --run-task "open Calculator" --model ollama/qwen3.6:27b-q4_K_M
-
-# Print the element list the model would see for the frontmost app.
-swift run Freefall --dump-screen
+swift run Freefall --dry-run "open a new Safari tab"   # print commands, click nothing
+swift run Freefall --dump-screen                       # what the model sees right now
+swift run Freefall --list-models openrouter            # models a provider offers
 ```
 
-`--bench`, `--dry-run` and `--run-task` without a model use the model selected in Settings. Pass `--model <id>` to override. The environment variable `FREEFALL_<PRESET>_API_KEY` overrides the saved Keychain key for that process (for example `FREEFALL_DEEPSEEK_API_KEY`). Don't paste keys into shell history you share; prefer `read -s` or a local, git-ignored env file.
+`--run-task "open Calculator"` runs one real task end to end, with confirmations declined automatically. It really clicks, so pick something harmless.
 
-Full architecture details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Provider setup, endpoints and adding a new provider are in [docs/PROVIDERS.md](docs/PROVIDERS.md).
+</details>
 
 ## Contributing
 
-Bug reports, provider fixes and pull requests are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first; it covers setup, code style, testing providers without keys and the pull request checklist. Please follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Bug reports, provider fixes and pull requests are welcome. Keep pull requests focused, add tests for engine changes, and never commit a real API key or screenshot one. For large changes or new backends, open an issue first so we can agree on the approach.
+
+<details>
+<summary>Contributing in full, and code of conduct</summary>
+
+Setup is the build above, plus `swift test`. Match the code around you: Swift 5.10, macOS 14 APIs, no third-party packages, doc comments on types and anything non-obvious, no force unwraps of runtime data, and user-facing messages in short plain English that say what to do next. If logic can live in FreefallCore behind a protocol, put it there so it can be tested.
+
+Before opening a pull request, check:
+
+- `swift build` succeeds with no new warnings, and `swift test` passes.
+- New engine behavior has tests, and tests make no network calls and contain no real keys.
+- No API key, token or personal data is printed, logged, committed or shown in screenshots.
+- Safety behavior (confirmations, risk gate, password fields) is unchanged, or the change is explained.
+- App-side changes were tried in the running app, and the pull request says how.
+
+Be respectful and constructive, assume good intent, and keep discussion about the work. Harassment, personal attacks and discriminatory language are not accepted in issues, pull requests or any other project space. This project follows the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+
+Release notes for each version are on the [releases page](https://github.com/aryan-cs/control/releases).
+
+</details>
 
 ## License
 

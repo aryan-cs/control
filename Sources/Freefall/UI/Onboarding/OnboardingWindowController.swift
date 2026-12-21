@@ -25,7 +25,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
             defer: true)
         super.init()
 
-        window.title = "Welcome to Freefall"
+        window.title = "Welcome to Control"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         // Clear so the glass window background shows through under the transparent title bar.
@@ -146,7 +146,7 @@ private struct OnboardingView: View {
                 }
                 Divider().padding(.leading, 40)
                 permissionStep(number: 2, kinds: [.screenRecording], title: "Screen Recording") {
-                    Text("Lets Freefall see your screen. macOS may ask you to reopen Freefall after granting it.")
+                    Text("Lets Control see your screen. macOS may ask you to reopen Control after granting it.")
                 }
                 Divider().padding(.leading, 40)
                 permissionStep(number: 3, kinds: [.accessibility], title: "Accessibility") {
@@ -155,7 +155,7 @@ private struct OnboardingView: View {
                 Divider().padding(.leading, 40)
                 permissionStep(number: 4, kinds: [.microphone, .speechRecognition],
                                title: "Microphone & Speech Recognition", optional: true) {
-                    Text("Talk to Freefall instead of typing. Speech is recognized on your Mac.")
+                    Text("Talk to Control instead of typing. Speech is recognized on your Mac.")
                 }
             }
             .padding(.horizontal, 4)
@@ -190,7 +190,7 @@ private struct OnboardingView: View {
                 .font(.system(size: 30, weight: .regular))
                 .foregroundStyle(Color.uiAccent)
                 .accessibilityHidden(true)
-            Text("Welcome to Freefall")
+            Text("Welcome to Control")
                 .font(.system(size: 24, weight: .semibold))
             Text("Let an AI model use your Mac with you. Type or talk; it clicks, types and points things out while you watch.")
                 .font(.system(size: 13.5))
@@ -251,7 +251,7 @@ private struct OnboardingView: View {
 
     private var footer: some View {
         HStack(alignment: .center, spacing: 12) {
-            Text("Press \(hotKeyName) anywhere to open Freefall")
+            Text("Press \(hotKeyName) anywhere to open Control")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
             Spacer()

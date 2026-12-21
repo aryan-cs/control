@@ -37,7 +37,7 @@
   <circle cx="495" cy="245" r="9" fill="#f59e0b"/>
   <circle cx="510" cy="245" r="9" fill="#10b981"/>
   <text x="540" y="232" font-size="15" fill="#0f172a" font-weight="600">Open a new Safari tab</text>
-  <text x="540" y="256" font-size="13" fill="#64748b">Streaming&hellip;</text>
+  <text x="540" y="256" font-size="13" fill="#64748b">Streaming…</text>
 
   <!-- Labels -->
   <text x="240" y="390" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">Textless Mode orb</text>

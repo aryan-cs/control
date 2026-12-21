@@ -8,7 +8,7 @@ assignees: ""
 
 <!--
 Never paste an API key. Redact keys, personal data and private screen contents from logs and screenshots.
-Security problems: please don't open an issue; see SECURITY.md.
+Security problems: please don't open an issue; report them privately through the Security tab (see the README's Privacy and safety section).
 -->
 
 **What happened**

@@ -13,6 +13,11 @@ enum KeychainStore {
     /// Keychain access group tied to the development team, so keychain items survive
     /// re-signing (each codesign --sign creates a new code signature hash, but the
     /// access group stays the same across builds).
+    ///
+    /// A build signed by a different team (or ad hoc, as in a downloaded release)
+    /// does not hold this entitlement, and macOS answers errSecMissingEntitlement.
+    /// Every operation therefore falls back to the default access group, so API
+    /// keys still save and load for anyone who downloads Control.
     static let accessGroup = "U9KQ4674J4.com.aryan.freefall"
 
     /// The outcome of reading an item: its value, no item, or a failure (the user denied access, the
@@ -29,7 +34,11 @@ enum KeychainStore {
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        var status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecMissingEntitlement {
+            query.removeValue(forKey: kSecAttrAccessGroup as String)
+            status = SecItemCopyMatching(query as CFDictionary, &result)
+        }
         switch status {
         case errSecSuccess:
             guard let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
@@ -56,19 +65,28 @@ enum KeychainStore {
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
+        var status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecMissingEntitlement {
+            query.removeValue(forKey: kSecAttrAccessGroup as String)
+            status = SecItemCopyMatching(query as CFDictionary, &result)
+        }
+        return status == errSecSuccess
     }
 
     /// Stores `value` (replacing any previous one). An empty value deletes the item.
     @discardableResult
     static func save(_ value: String, account: String) -> Bool {
         guard !value.isEmpty else { return delete(account: account) }
-        let query = baseQuery(account: account)
+        var query = baseQuery(account: account)
         let attributes: [String: Any] = [
             kSecValueData as String: Data(value.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
         ]
-        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecMissingEntitlement {
+            query.removeValue(forKey: kSecAttrAccessGroup as String)
+            status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        }
         if status == errSecSuccess { return true }
         guard status == errSecItemNotFound else { return false }
         let item = query.merging(attributes) { _, new in new }
@@ -78,7 +96,13 @@ enum KeychainStore {
     /// Removes the item. Returns true if it is gone (including when there was none).
     @discardableResult
     static func delete(account: String) -> Bool {
-        let status = SecItemDelete(baseQuery(account: account) as CFDictionary)
+        var query = baseQuery(account: account)
+        var status = SecItemDelete(query as CFDictionary)
+        if status == errSecMissingEntitlement || status == errSecItemNotFound {
+            query.removeValue(forKey: kSecAttrAccessGroup as String)
+            let fallback = SecItemDelete(query as CFDictionary)
+            if status == errSecMissingEntitlement { status = fallback }
+        }
         return status == errSecSuccess || status == errSecItemNotFound
     }
 

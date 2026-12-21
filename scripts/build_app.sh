@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds, signs and installs Freefall at ~/Applications/Freefall.app.
+# Builds, signs and installs Control (built off Freefall) at ~/Applications/Control.app.
 # The previous --install option is still accepted.
 #
 # Signing: set CODESIGN_IDENTITY to choose an identity. Otherwise the first valid
@@ -10,7 +10,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-APP_NAME="Freefall"
+APP_NAME="Control"
+EXECUTABLE_NAME="Freefall"
 BUNDLE_ID="app.freefall.mac"
 VERSION="3.0.0"
 BUILD_NUMBER="3"
@@ -46,9 +47,9 @@ cd "$ROOT"
 # --- Compile ---------------------------------------------------------------------------
 
 echo "==> Building $APP_NAME (release)"
-xcrun swift build -c release --product "$APP_NAME"
+xcrun swift build -c release --product "$EXECUTABLE_NAME"
 BIN_DIR="$(xcrun swift build -c release --show-bin-path)"
-BINARY="$BIN_DIR/$APP_NAME"
+BINARY="$BIN_DIR/$EXECUTABLE_NAME"
 if [[ ! -x "$BINARY" ]]; then
     echo "error: built binary not found at $BINARY" >&2
     exit 1
@@ -69,7 +70,7 @@ trap cleanup EXIT
 APP_DIR="$stage/$APP_NAME.app"
 echo "==> Assembling $APP_NAME"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
-cp "$BINARY" "$APP_DIR/Contents/MacOS/$APP_NAME"
+cp "$BINARY" "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 echo "==> Compiling light and dark app icon"
 xcrun actool --compile "$APP_DIR/Contents/Resources" \
     --platform macosx --target-device mac --minimum-deployment-target 14.0 \
@@ -99,7 +100,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>CFBundleDisplayName</key>
     <string>$APP_NAME</string>
     <key>CFBundleExecutable</key>
-    <string>$APP_NAME</string>
+    <string>$EXECUTABLE_NAME</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -123,11 +124,11 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Freefall listens to your voice instructions when you turn on the microphone.</string>
+    <string>Control listens to your voice instructions when you turn on the microphone.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Freefall turns your speech into text on your Mac.</string>
+    <string>Control turns your speech into text on your Mac.</string>
     <key>NSScreenRecordingUsageDescription</key>
-    <string>Freefall captures your screen so it can see what you are working on and act on your behalf.</string>
+    <string>Control captures your screen so it can see what you are working on and act on your behalf.</string>
 </dict>
 </plist>
 PLIST
@@ -160,7 +161,7 @@ if [[ -z "$identity" ]]; then
 fi
 
 # Hardened runtime is required for notarization. Entitlements declare the permissions
-# Freefall needs (microphone, input monitoring / Accessibility, screen capture).
+# Control needs (microphone, input monitoring / Accessibility, screen capture).
 codesign_args=(--force --deep --sign "$identity" --options runtime --timestamp)
 if [[ -f "$ENTITLEMENTS" ]]; then
     codesign_args+=(--entitlements "$ENTITLEMENTS")
@@ -182,4 +183,4 @@ echo
 echo "Built $final_app"
 echo "Run it with:"
 echo "  open \"$final_app\""
-echo "Freefall has no Dock icon. Press Control-Option-Space (the default shortcut) to show the command bar."
+echo "Control has no Dock icon. Press Control-Option-Space (the default shortcut) to show the command bar."

@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Creates a distributable .dmg from the built Freefall.app.
+# Creates a distributable .dmg from the built Control.app.
 #
-#   scripts/make_dmg.sh                     # build DMG from ~/Applications/Freefall.app
+#   scripts/make_dmg.sh                     # build DMG from ~/Applications/Control.app
 #   scripts/make_dmg.sh --app /path/to.app  # build DMG from a specific .app
 set -euo pipefail
 
-APP_NAME="Freefall"
+APP_NAME="Control"
 VERSION="3.0.0"
-DMG_NAME="Freefall-${VERSION}.dmg"
+DMG_NAME="Control-${VERSION}.dmg"
 INSTALL_DIR="$HOME/Applications"
 APP_PATH="$INSTALL_DIR/$APP_NAME.app"
-OUTPUT_DIR="$PWD/build/dist"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OUTPUT_DIR="$SCRIPT_DIR/../build/dist"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -44,7 +45,7 @@ DMG_PATH="$OUTPUT_DIR/$DMG_NAME"
 rm -f "$DMG_PATH"
 
 echo "==> Creating disk image from $APP_PATH"
-# Stage the app plus an Applications symlink so users can drag Freefall into Applications.
+# Stage the app plus an Applications symlink so users can drag Control into Applications.
 stage="$(mktemp -d)"
 cp -R "$APP_PATH" "$stage/$APP_NAME.app"
 ln -s /Applications "$stage/Applications"

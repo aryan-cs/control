@@ -39,18 +39,18 @@ jobs:
 
       - name: Verify app signature and entitlements
         run: |
-          codesign --verify --deep --strict "$HOME/Applications/Freefall.app"
-          codesign --display --entitlements - "$HOME/Applications/Freefall.app"
+          codesign --verify --deep --strict "$HOME/Applications/Control.app"
+          codesign --display --entitlements - "$HOME/Applications/Control.app"
 
       - name: Create DMG
-        run: scripts/make_dmg.sh --app "$HOME/Applications/Freefall.app"
+        run: scripts/make_dmg.sh --app "$HOME/Applications/Control.app"
         env:
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
 
       - name: Sign DMG
         run: |
           if [[ -n "${{ secrets.CODESIGN_IDENTITY }}" ]]; then
-            codesign --sign "${{ secrets.CODESIGN_IDENTITY }}" build/dist/Freefall-3.0.0.dmg
+            codesign --sign "${{ secrets.CODESIGN_IDENTITY }}" build/dist/Control-3.0.0.dmg
           fi
 
       - name: Notarize DMG
@@ -62,7 +62,7 @@ jobs:
             exit 0
           fi
           echo "==> Submitting DMG for notarization"
-          xcrun notarytool submit build/dist/Freefall-3.0.0.dmg \
+          xcrun notarytool submit build/dist/Control-3.0.0.dmg \
             --apple-id "${{ secrets.APPLE_ID }}" \
             --team-id "${{ secrets.APPLE_TEAM_ID }}" \
             --password "${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}" \
@@ -72,13 +72,13 @@ jobs:
       - name: Staple notarization ticket to DMG
         if: steps.notarize.outputs.notarization_skipped == 'false'
         run: |
-          xcrun stapler staple build/dist/Freefall-3.0.0.dmg
-          xcrun stapler validate build/dist/Freefall-3.0.0.dmg
+          xcrun stapler staple build/dist/Control-3.0.0.dmg
+          xcrun stapler validate build/dist/Control-3.0.0.dmg
 
       - name: Upload DMG to release
         uses: softprops/action-gh-release@v2
         with:
-          files: build/dist/Freefall-3.0.0.dmg
+          files: build/dist/Control-3.0.0.dmg
           draft: false
           prerelease: false
         env:
