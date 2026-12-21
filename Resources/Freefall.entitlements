@@ -4,5 +4,11 @@
 <dict>
 	<key>com.apple.security.keychain-access-group</key>
 	<string>U9KQ4674J4.com.aryan.freefall</string>
+	<key>com.apple.security.device.microphone</key>
+	<true/>
+	<key>com.apple.security.input-monitoring</key>
+	<true/>
+	<key>com.apple.security.screen-capture</key>
+	<true/>
 </dict>
 </plist>

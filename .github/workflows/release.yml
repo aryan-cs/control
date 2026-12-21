@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-release:
-    name: Build, sign, and release
+    name: Build, sign, notarize, and release
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -37,10 +37,43 @@ jobs:
         env:
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
 
+      - name: Verify app signature and entitlements
+        run: |
+          codesign --verify --deep --strict "$HOME/Applications/Freefall.app"
+          codesign --display --entitlements - "$HOME/Applications/Freefall.app"
+
       - name: Create DMG
         run: scripts/make_dmg.sh --app "$HOME/Applications/Freefall.app"
         env:
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+
+      - name: Sign DMG
+        run: |
+          if [[ -n "${{ secrets.CODESIGN_IDENTITY }}" ]]; then
+            codesign --sign "${{ secrets.CODESIGN_IDENTITY }}" build/dist/Freefall-3.0.0.dmg
+          fi
+
+      - name: Notarize DMG
+        id: notarize
+        run: |
+          if [[ -z "${{ secrets.APPLE_ID }}" || -z "${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}" ]]; then
+            echo "notarization_skipped=true" >> "$GITHUB_OUTPUT"
+            echo "Skipping notarization: APPLE_ID or APPLE_APP_SPECIFIC_PASSWORD not set"
+            exit 0
+          fi
+          echo "==> Submitting DMG for notarization"
+          xcrun notarytool submit build/dist/Freefall-3.0.0.dmg \
+            --apple-id "${{ secrets.APPLE_ID }}" \
+            --team-id "${{ secrets.APPLE_TEAM_ID }}" \
+            --password "${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}" \
+            --wait
+          echo "notarization_skipped=false" >> "$GITHUB_OUTPUT"
+
+      - name: Staple notarization ticket to DMG
+        if: steps.notarize.outputs.notarization_skipped == 'false'
+        run: |
+          xcrun stapler staple build/dist/Freefall-3.0.0.dmg
+          xcrun stapler validate build/dist/Freefall-3.0.0.dmg
 
       - name: Upload DMG to release
         uses: softprops/action-gh-release@v2

@@ -12,17 +12,16 @@ INSTALL_DIR="$HOME/Applications"
 APP_PATH="$INSTALL_DIR/$APP_NAME.app"
 OUTPUT_DIR="$PWD/build/dist"
 
-for arg in "$@"; do
-    case "$arg" in
-        --app=*) APP_PATH="${arg#*=}" ;;
-        --app)   shift; APP_PATH="$1" ;;
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --app=*) APP_PATH="${1#*=}"; shift ;;
+        --app)   APP_PATH="$2"; shift 2 ;;
         -h|--help)
             echo "usage: $(basename "$0") [--app <path>]"
             exit 0
             ;;
-        *) echo "error: unknown option: $arg" >&2; exit 2 ;;
+        *) echo "error: unknown option: $1" >&2; exit 2 ;;
     esac
-    shift || true
 done
 
 if [[ ! -d "$APP_PATH" ]]; then
@@ -42,19 +41,20 @@ mkdir -p "$OUTPUT_DIR"
 DMG_PATH="$OUTPUT_DIR/$DMG_NAME"
 
 # Remove any previous DMG so hdiutil doesn't fail.
-rm -f "$DMG_PATH" "$DMG_PATH.tmp"
+rm -f "$DMG_PATH"
 
 echo "==> Creating disk image from $APP_PATH"
-# Stage the app into a temp folder so the DMG contains just the .app.
+# Stage the app plus an Applications symlink so users can drag Freefall into Applications.
 stage="$(mktemp -d)"
 cp -R "$APP_PATH" "$stage/$APP_NAME.app"
+ln -s /Applications "$stage/Applications"
 
 hdiutil create \
     -volname "$APP_NAME" \
     -srcfolder "$stage" \
     -ov \
     -format UDZO \
-    -o "$DMG_PATH.tmp" > /dev/null
+    -o "$DMG_PATH" > /dev/null
 
 # Sign the DMG if a code signing identity is available.
 identity="${CODESIGN_IDENTITY:-}"
@@ -70,10 +70,9 @@ fi
 
 if [[ -n "$identity" ]]; then
     echo "==> Signing DMG with $identity"
-    codesign --sign "$identity" "$DMG_PATH.tmp"
+    codesign --sign "$identity" "$DMG_PATH"
 fi
 
-mv "$DMG_PATH.tmp" "$DMG_PATH"
 rm -rf "$stage"
 
 echo

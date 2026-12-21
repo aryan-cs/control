@@ -18,6 +18,7 @@ BUILD_NUMBER="3"
 BUILD_DIR="$ROOT/build"
 ICON_SOURCE="$ROOT/Resources/AppIcon.icon"
 MENU_BAR_ICON="$ROOT/Resources/MenuBarIcon.png"
+ENTITLEMENTS="$ROOT/Resources/Freefall.entitlements"
 INSTALL_DIR="$HOME/Applications"
 
 usage() {
@@ -158,8 +159,17 @@ if [[ -z "$identity" ]]; then
     echo "warning: Set CODESIGN_IDENTITY or create a free Apple Development certificate in Xcode to avoid this." >&2
 fi
 
-echo "==> Signing with $identity_label"
-codesign --force --deep --sign "$identity" "$APP_DIR"
+# Hardened runtime is required for notarization. Entitlements declare the permissions
+# Freefall needs (microphone, input monitoring / Accessibility, screen capture).
+codesign_args=(--force --deep --sign "$identity" --options runtime --timestamp)
+if [[ -f "$ENTITLEMENTS" ]]; then
+    codesign_args+=(--entitlements "$ENTITLEMENTS")
+    echo "==> Signing with $identity_label (hardened runtime, entitlements: $ENTITLEMENTS)"
+else
+    echo "==> Signing with $identity_label (hardened runtime, no entitlements file)"
+fi
+
+codesign "${codesign_args[@]}" "$APP_DIR"
 codesign --verify --deep --strict "$APP_DIR"
 
 # Install the verified bundle on the same volume and discard the staging directory.
