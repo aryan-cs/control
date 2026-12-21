@@ -125,6 +125,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <string>Freefall listens to your voice instructions when you turn on the microphone.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Freefall turns your speech into text on your Mac.</string>
+    <key>NSScreenRecordingUsageDescription</key>
+    <string>Freefall captures your screen so it can see what you are working on and act on your behalf.</string>
 </dict>
 </plist>
 PLIST
