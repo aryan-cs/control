@@ -13,10 +13,7 @@ Control is a free, open-source menu-bar app built off Freefall. Type or talk, an
 [![License](https://img.shields.io/badge/license-MIT-0b7285?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/aryan-cs/control/ci.yml?branch=master&style=flat-square&label=ci)](https://github.com/aryan-cs/control/actions)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-orb-dark.svg">
-  <img src="docs/assets/hero-orb-light.svg" alt="Control on screen: the Textless Mode orb next to the command bar, with an instruction typed in and results streaming back" width="900">
-</picture>
+<img src="docs/assets/control-orb.png" alt="Control orb: a dark glass sphere with a glowing blue and amber horizon" width="900">
 
 <sub><i>Two ways to use it: talk to the orb, or type in the command bar.</i></sub>
 
