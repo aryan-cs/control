@@ -217,10 +217,10 @@ private struct CommandPanelDetails: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.06)))
             }
-            if !model.messages.isEmpty {
-                CommandPanelConversation(
-                    messages: model.messages,
-                    errorActions: CommandPanelErrorActions(
+            if let lastError = model.messages.last(where: { $0.role == .error }) {
+                CommandPanelErrorView(
+                    message: lastError,
+                    actions: CommandPanelErrorActions(
                         retryInstruction: model.retryInstruction,
                         onRetry: { model.onRetry() },
                         onSettings: { model.onSettings() }))
@@ -257,39 +257,39 @@ private struct CommandPanelErrorActions {
     let onSettings: () -> Void
 }
 
-/// The current task's messages; grows up to `maxHeight`, then scrolls with the newest visible.
-private struct CommandPanelConversation: View {
-    let messages: [CommandPanelModel.Message]
-    let errorActions: CommandPanelErrorActions
-    @State private var contentHeight: CGFloat = 0
-    private static let maxHeight: CGFloat = 260
+/// A compact error card shown for the latest task error only.
+private struct CommandPanelErrorView: View {
+    let message: CommandPanelModel.Message
+    let actions: CommandPanelErrorActions
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(messages) { message in
-                        CommandPanelMessageView(message: message,
-                                                actions: message.id == messages.last?.id ? errorActions : nil)
-                            .id(message.id)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Measured directly: a preference key from inside the scroll view never arrived in this panel,
-                // which left the conversation 1 pt tall (messages, errors included, cut off to a sliver).
-                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
-            }
-            .scrollIndicators(contentHeight > Self.maxHeight ? .automatic : .never)
-            .frame(height: min(max(contentHeight, 1), Self.maxHeight))
-            .onAppear { scrollToBottom(proxy) }
-            .onChange(of: messages.last?.id) { scrollToBottom(proxy) }
-            .onChange(of: contentHeight) { scrollToBottom(proxy) }
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.red)
+            Text(CommandPanelCommandText.attributed(message.text, baseSize: 12.5))
+                .font(.system(size: 12.5))
+                .foregroundStyle(Color(nsColor: .systemRed).opacity(0.95))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        guard let last = messages.last?.id else { return }
-        proxy.scrollTo(last, anchor: .bottom)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.red.opacity(0.12)))
+        .overlay(alignment: .trailing) {
+            if let instruction = actions.retryInstruction {
+                HStack(spacing: 8) {
+                    Button("Settings…") { actions.onSettings() }
+                        .buttonStyle(CommandPanelCardButtonStyle(prominent: false))
+                    Button("Try Again") { actions.onRetry() }
+                        .buttonStyle(CommandPanelCardButtonStyle(prominent: true))
+                        .help("Run “\(instruction.truncatedForDisplay(60))” again")
+                }
+                .font(.system(size: 12, weight: .medium))
+                .padding(.trailing, 8)
+            }
+        }
     }
 }
 
