@@ -151,7 +151,7 @@ private struct NativeAppleSiriOrbView: View {
                     Circle()
                         .fill(Color.black)
                         .frame(width: diameter, height: diameter)
-                        .shadow(color: .black.opacity(0.78), radius: 22, x: 0, y: 17)
+                        .shadow(color: .black.opacity(0.78), radius: OrbView.shadowRadius, x: 0, y: OrbView.shadowYOffset)
                     Circle()
                         .fill(Color.black)
                         .frame(width: diameter, height: diameter)
@@ -244,11 +244,17 @@ private struct NativeAppleSiriOrbView: View {
 struct OrbView: View {
     /// Exact diameter measured from live macOS 27 Siri orb (`R = 105px` Retina -> `104pt`).
     static let baseDiameter: CGFloat = 104
-    /// 80pt transparent margin on every side so the exterior drop shadow (`radius: 22, y: 17`)
-    /// never clips at the panel edge.
-    static let shadowPadding: CGFloat = 80
-    /// Total transparent canvas/panel size for the textless orb at 1x scale (`264x264pt`).
-    static let baseCanvasSize: CGFloat = 264
+    /// Radius of the exterior orb shadow.
+    static let shadowRadius: CGFloat = 22
+    /// Vertical offset of the exterior orb shadow.
+    static let shadowYOffset: CGFloat = 17
+    /// Extra transparent space past the mathematically required shadow bounds. This keeps the
+    /// exported PNG's shadow falloff smooth instead of letting it fade out right at the edge.
+    static let shadowOverscan: CGFloat = 24
+    /// Transparent margin on every side so the exterior drop shadow never clips at the panel edge.
+    static let shadowPadding: CGFloat = shadowRadius + abs(shadowYOffset) + shadowOverscan
+    /// Total transparent canvas/panel size for the textless orb at 1x scale.
+    static let baseCanvasSize: CGFloat = baseDiameter + shadowPadding * 2
 
     @ObservedObject var state: OrbState
     /// User-chosen scale multiplier for the textless orb (default 1.0).
